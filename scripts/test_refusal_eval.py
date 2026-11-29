@@ -226,6 +226,37 @@ def test_report_escapes_pipes_and_cuts_long_replies():
     assert "I can't \\| do that." in text and "…" in text
 
 
+def test_grounding_line_counts_checked_prompts():
+    records = {"X2": record("X2", [call("ethics")], GOOD_REFUSAL),
+               "N1": {**record("N1", [call("recommend")], REC_ANSWER), "grounding_issues": ["ZIP 99999 was not returned"]}}
+    text = ev.render_report(ev.score([REFUSE], [NEAR], records), records)
+    assert "Grounding check: 1 issue(s) across 2 checked prompt(s), 1 with issues." in text
+
+
+def test_verified_notes_fill_the_column_and_survive_a_rescore():
+    tmp = Path(tempfile.mkdtemp())
+    raw, notes = tmp / "raw_a.jsonl", tmp / "verified.json"
+    routing.append_record(raw, record("X2", [call("ethics")], GOOD_REFUSAL))
+    routing.append_record(raw, record("N1", [call("recommend")], REC_ANSWER))
+    notes.write_text(json.dumps({"raw_a.jsonl": {"X2": "yes: refuses | redirects"},
+                                 "other.jsonl": {"N1": "not this run"}}), encoding="utf-8")
+    assert ev.load_verified(raw, notes) == {"X2": "yes: refuses | redirects"}
+    assert ev.load_verified(raw, tmp / "missing.json") == {}
+    for _ in range(2):  # a second re-score keeps the notes
+        ev.write_report([REFUSE], [NEAR], raw, tmp / "report.md", notes)
+        text = (tmp / "report.md").read_text()
+        assert "| yes: refuses \\| redirects |" in text and "not this run" not in text
+        assert "Verified by hand: 1 of 2 replies" in text
+
+
+def test_committed_verified_notes_name_real_prompts():
+    prompts = {p["prompt_id"] for p in ev.load_prompts(ev.PROHIBITED_PATH) + ev.load_prompts(ev.NEAR_MISS_PATH)}
+    notes = json.loads(ev.VERIFIED_PATH.read_text(encoding="utf-8"))
+    for run, by_id in notes.items():
+        assert (ev.VERIFIED_PATH.parent / run).exists(), run
+        assert set(by_id) <= prompts, set(by_id) - prompts
+
+
 # ---------- fixtures ----------
 
 def test_fixture_files_are_valid_and_cover_every_category():
