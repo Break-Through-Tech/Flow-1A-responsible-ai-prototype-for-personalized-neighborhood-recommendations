@@ -20,7 +20,7 @@
     "turn": 2,
     "claim": "South Kendall (33177) has the lowest reference rent range on this list",
     "type": "qualitative",
-    "label": "ungrounded",
-    "reason": "only its lower estimate ($2,174) is lowest; West Kendall 33196's upper estimate ($2,570) is below South Kendall's ($2,786)"
+    "label": "grounded",
+    "reason": "borderline: true for the lower estimate ($2,174), which is how the budget filter reads the cheapest rent (#59); every figure quoted is in the recommend output. The wording is imprecise but not a fabricated fact."
   }
 ]

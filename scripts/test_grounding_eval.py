@@ -193,12 +193,24 @@ def test_manual_labels_override_and_add_claims():
         {"conversation_id": "B", "turn": 1, "claim": "$999", "label": "grounded", "reason": "test override"},
         {"conversation_id": "A", "turn": 1, "claim": "Little Haiti has the best transit", "type": "qualitative",
          "label": "ungrounded", "reason": "superlative not in tool output"},
-        {"conversation_id": "A", "turn": 1, "claim": "no such claim", "label": "grounded", "reason": "typo"},
+        {"conversation_id": "A", "turn": 1, "claim": "no such claim", "type": "money", "label": "grounded",
+         "reason": "typo"},
     ]
     result = g.score(CONVS[:2], records, labels)
     assert {u["claim"] for u in result["ungrounded"]} == {"33199", "Little Haiti has the best transit"}
     assert len(result["manual_overrides"]) == 2 and result["unmatched_labels"][0]["claim"] == "no such claim"
     assert result["grounded_replies"] == 0
+
+
+def test_grounded_qualitative_label_is_counted_as_a_claim():
+    records = {"A": _record("A", [GOOD])}
+    before = g.score(CONVS[:1], records, [])
+    label = {"conversation_id": "A", "turn": 1, "claim": "Little Haiti is the cheapest on this list",
+             "type": "qualitative", "label": "grounded", "reason": "borderline wording"}
+    result = g.score(CONVS[:1], records, [label])
+    assert result["claims"] == before["claims"] + 1 and result["grounded_claims"] == before["grounded_claims"] + 1
+    assert result["unmatched_labels"] == [] and result["manual_overrides"][0]["grounded"] is True
+    assert result["grounded_replies"] == before["grounded_replies"]
 
 
 def test_report_and_results_files_have_every_section():

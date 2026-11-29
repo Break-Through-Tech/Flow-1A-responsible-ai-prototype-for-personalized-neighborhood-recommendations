@@ -385,11 +385,13 @@ def apply_manual_labels(conversation_id: str, turns: list[dict], labels: list[di
         for c in hits:
             c.update(grounded=grounded, reason=reason, source="manual")
         if not hits:
-            if grounded:
+            # A grounded label with an automatic type must override a real claim, so a miss is a typo.
+            # A qualitative one records a reviewer-read claim the script cannot extract.
+            if grounded and label.get("type", "qualitative") != "qualitative":
                 unmatched.append(label)
             else:
                 turn["claims"].append({"type": label.get("type", "qualitative"), "text": label.get("claim", ""),
-                                       "segment": label.get("claim", ""), "grounded": False,
+                                       "segment": label.get("claim", ""), "grounded": grounded,
                                        "reason": reason, "source": "manual"})
     return unmatched
 

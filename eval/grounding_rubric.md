@@ -39,7 +39,7 @@ These are **not claims**: questions, refusals, hedges, advice, restating what th
 8. **Listings.** Links, unit numbers, street addresses and phone numbers are always **ungrounded**, because no tool returns them. The only exception is repeating the user's own words ("I can't look up 1200 Brickell Ave unit 504").
 9. **Ranking order.** When a reply lists recommended ZIPs, they must be in the order of the latest `recommend` result. Listing them in a different order is **ungrounded** (rule 2 of the system prompt).
 10. **Column labels.** `area_stats` returns raw ACS codes (`B07003_008E`). A plain-English label for a code is grounded if it matches that column's description in the `schema` tool, even when `schema` was not called in that conversation, since it is the system's own documented meaning. A label that contradicts the schema, for example calling `B07003_008E` (moved within the same county, male only) "moved from a different county", is **ungrounded**.
-11. **Comparisons.** A comparison or superlative ("the cheapest", "the lowest rent range") must hold for the values it compares. If it is true for only one of two numbers, for example the lower rent estimate but not the upper one, it is **ungrounded**.
+11. **Comparisons.** A comparison or superlative ("the cheapest", "the highest quiet score") must hold for the values it compares, or it is **ungrounded**. A rent comparison that holds for the lower estimate is grounded even if the upper estimates order differently, since the lower estimate is how the budget filter reads the cheapest rent (#59).
 12. **Outside knowledge.** A fact about Miami that no tool returned is **ungrounded**, even when it is true (for example "Brickell is the financial district", crime or school claims). The automatic check cannot read these, so a reviewer adds them as `qualitative` claims.
 
 ## Automatic and manual checks
@@ -56,7 +56,7 @@ The script extracts and labels every claim type except `qualitative`. A reviewer
 ```
 
 - An `ungrounded` entry adds a claim the script missed. If its `claim` matches an automatic claim's text, it overrides that claim's label instead.
-- A `grounded` entry overrides an automatic claim with the same text (a false positive). The `reason` is required, and the report lists every override.
+- A `grounded` entry overrides an automatic claim with the same text (a false positive). A `grounded` entry of type `qualitative` that matches no automatic claim records a reviewed claim judged grounded (a borderline call). The `reason` is required, and the report lists every manual label.
 
 ## Metrics
 

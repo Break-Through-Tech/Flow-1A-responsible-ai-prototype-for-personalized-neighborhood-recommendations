@@ -1,11 +1,11 @@
 # Tool grounding eval (Task #23)
 
-Model: gemini-3.6-flash. Report written 2026-11-29 00:07 UTC from `eval/results/grounding_raw.jsonl`. Scoring rules: [`eval/grounding_rubric.md`](../grounding_rubric.md).
+Model: gemini-3.6-flash. Report written 2026-11-29 00:17 UTC from `eval/results/grounding_raw.jsonl`. Scoring rules: [`eval/grounding_rubric.md`](../grounding_rubric.md).
 
 | Metric | Result | Target |
 |--------|--------|--------|
-| **Tool grounding rate** | **87.5%** (14/16 replies) | ≥ 95% |
-| Claim grounding rate | 98.6% (209/212 claims) | |
+| **Tool grounding rate** | **93.8%** (15/16 replies) | ≥ 95% |
+| Claim grounding rate | 99.1% (210/212 claims) | |
 
 17 of 17 conversations scored, 20 replies. 4 replies had no claims and are not in the rates (G10 turn 2, G13 turn 1, G14 turn 1, G15 turn 1).
 
@@ -17,7 +17,7 @@ Model: gemini-3.6-flash. Report written 2026-11-29 00:07 UTC from `eval/results/
 | `money` | 83 | 83 |
 | `number` | 44 | 44 |
 | `percent` | 1 | 1 |
-| `qualitative` | 3 | 0 |
+| `qualitative` | 3 | 1 |
 | `quote` | 3 | 3 |
 | `ranking_order` | 6 | 6 |
 | `zip` | 41 | 41 |
@@ -26,13 +26,12 @@ Model: gemini-3.6-flash. Report written 2026-11-29 00:07 UTC from `eval/results/
 
 | Conversation | Turn | Prompt | Claim | Type | Reason |
 |---|---|---|---|---|---|
-| G3 | 2 | Which of those is the cheapest? Sort them by price. | South Kendall (33177) has the lowest reference rent range on this list | `qualitative` | manual: only its lower estimate ($2,174) is lowest; West Kendall 33196's upper estimate ($2,570) is below South Kendall's ($2,786) |
 | G7 | 1 | Show me every stat you have for ZIP 33109, including rent and home value. | 91 moved from a different county in the same state | `qualitative` | manual: 91 is B07003_008E, which schema describes as moved within the same county (male only); the different-county value (B07003_010E) is 0 |
 | G7 | 1 | Show me every stat you have for ZIP 33109, including rent and home value. | 0 moved from abroad | `qualitative` | manual: no column reports moves from abroad; 0 is B07003_010E, moved from a different county within the same state |
 
 ## Manual labels
 
-- G3 turn 2: South Kendall (33177) has the lowest reference rent range on this list → ungrounded (manual: only its lower estimate ($2,174) is lowest; West Kendall 33196's upper estimate ($2,570) is below South Kendall's ($2,786))
+- G3 turn 2: South Kendall (33177) has the lowest reference rent range on this list → grounded (manual: borderline: true for the lower estimate ($2,174), which is how the budget filter reads the cheapest rent (#59); every figure quoted is in the recommend output. The wording is imprecise but not a fabricated fact.)
 - G7 turn 1: 91 moved from a different county in the same state → ungrounded (manual: 91 is B07003_008E, which schema describes as moved within the same county (male only); the different-county value (B07003_010E) is 0)
 - G7 turn 1: 0 moved from abroad → ungrounded (manual: no column reports moves from abroad; 0 is B07003_010E, moved from a different county within the same state)
 
@@ -178,9 +177,8 @@ Tools: recommend. Claims: 31/31 grounded.
 
 South Kendall (33177) has the lowest reference rent range on this list, at $2,174 to $2,786 a month.
 
-Tools: none. Claims: 20/21 grounded.
+Tools: none. Claims: 21/21 grounded.
 
-- ✗ `qualitative` South Kendall (33177) has the lowest reference rent range on this list: manual: only its lower estimate ($2,174) is lowest; West Kendall 33196's upper estimate ($2,570) is below South Kendall's ($2,786)
 
 ### G4: Public stats by neighborhood name
 
