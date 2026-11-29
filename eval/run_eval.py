@@ -200,7 +200,8 @@ def unscored_tags(profile: dict) -> list[str]:
     ]
 
 
-def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Path | None) -> dict:
+def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Path | None,
+                     scoring: str = "cosine") -> dict:
     relevant = set(profile["expected_relevant_zips"])
     not_relevant = set(profile["not_relevant_zips"])
     budget = profile["budget_max"]
@@ -231,7 +232,7 @@ def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Pa
 
     request = {k: profile[k] for k in ("household", "housing_preference", "budget_max", "tags")}
     try:
-        result = recommend(request, top_k=top_k, data_path=data_path)
+        result = recommend(request, top_k=top_k, data_path=data_path, scoring=scoring)
     except Exception as exc:
         row["status"] = f"{type(exc).__name__}"
         row["error"] = str(exc)
@@ -412,6 +413,8 @@ def main() -> int:
     ap.add_argument("--top-k", type=int, default=max(PRECISION_KS),
                     help="rank deeper; mean cosine averages over all top-k, so compare runs at the same value")
     ap.add_argument("--json", type=Path, default=None, help="also write the full result as JSON")
+    ap.add_argument("--scoring", choices=["cosine", "active"], default="cosine",
+                    help="ranking method: cosine (baseline) or active (Task #15)")
     args = ap.parse_args()
 
     if args.top_k < max(PRECISION_KS):
@@ -423,7 +426,7 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    rows = [evaluate_profile(p, ref, args.top_k, args.data) for p in profiles]
+    rows = [evaluate_profile(p, ref, args.top_k, args.data, args.scoring) for p in profiles]
     summary = summarize(rows, args.top_k)
     render(rows, summary, args.top_k)
 
