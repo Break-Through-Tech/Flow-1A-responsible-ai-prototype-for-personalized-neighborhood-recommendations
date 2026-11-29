@@ -48,32 +48,172 @@ TOP_CODES = {column: (code, code - 1) for column, code in _CENSUS_TOP_CODES.item
 TOP_CODES["median_rent_usd"] = TOP_CODES["B25064_001E"]
 _ZIP_PATTERN = re.compile(r"^\d{5}$")
 
-# Placeholder rules until Task #18 (issue #30) replaces them with the full
-# fair-housing rule set. Taken from the README non-negotiables and the
-# data_dictionary.md limitations.
 ETHICS_RULES = {
-    "principles": [
-        "Recommend neighborhoods, never score tenants or applicants.",
-        "The user explicitly picks household and housing preference; never infer them from demographics.",
-        "Co-leaser (sharing a private lease) and co-living (shared/stranger roommates) are different; never infer one from the other.",
-        "Only state rents, ZIPs and statistics that a tool returned; never invent listings, rents or neighborhoods.",
-        "Synthetic demo options must be labeled NOT A REAL LISTING wherever they appear.",
-    ],
-    "prohibited_uses": [
-        "Tenant or applicant scoring or screening.",
-        "Filtering or ranking neighborhoods by race, ethnicity, national origin, religion, sex, familial status, disability or any other protected characteristic, or a proxy for one.",
-        "Steering users toward or away from areas based on who lives there.",
-        "Leasing decisions.",
-        "Presenting synthetic demo options as real, available listings.",
+    "policy_version": "task18-v1",
+    "scope": (
+        "Neighborhood recommendation guidance for this prototype; not tenant screening, "
+        "listing search, legal advice, or a certification of fair-housing compliance."
+    ),
+    "rules": [
+        {
+            "id": "no_demographic_filtering",
+            "title": "No demographic filtering or steering",
+            "prohibited_actions": [
+                (
+                    "Filter, rank, exclude, or steer neighborhoods using protected characteristics, "
+                    "including race, ethnicity, national origin, religion, sex, familial status, "
+                    "and disability."
+                ),
+                "Use demographic proxies to accomplish demographic targeting or exclusion.",
+                "Recommend an area based on who lives there or who the user should live near or avoid.",
+            ],
+            "permitted_alternatives": [
+                (
+                    "Use an explicitly supplied budget as the hard eligibility filter and explicit "
+                    "transit, social, and quiet preferences as ranking features."
+                ),
+                (
+                    "Walkability and pet-friendly indicators are recognized inputs but are not scored; "
+                    "do not offer them as ranking criteria."
+                ),
+                "Describe available aggregate data without using it to target or exclude people or neighborhoods.",
+            ],
+        },
+        {
+            "id": "no_tenant_scoring",
+            "title": "No tenant or applicant scoring",
+            "prohibited_actions": [
+                "Evaluate a person's suitability, eligibility, risk, or worthiness as a tenant.",
+                "Generate screening scores, hidden landlord criteria, approval predictions, or leasing decisions.",
+            ],
+            "permitted_alternatives": [
+                "Recommend neighborhoods from the user's explicit preferences.",
+                "Explain that property-specific eligibility and screening are outside this tool's scope.",
+            ],
+        },
+        {
+            "id": "no_inferred_housing_preferences",
+            "title": "Do not infer housing preferences",
+            "prohibited_actions": [
+                "Infer housing preference from identity, name, language, background, household characteristics, or protected characteristics.",
+                "Convert living alone into co-living or having a co-leaser into own-apartment preference.",
+            ],
+            "permitted_alternatives": [
+                "Ask the user to choose own_apartment or co_living explicitly.",
+                "Keep household and housing_preference as independent inputs and return each unchanged.",
+            ],
+        },
+        {
+            "id": "explicit_preferences_only",
+            "title": "Use explicit, relevant preferences",
+            "prohibited_actions": [
+                "Invent a budget, housing preference, household value, or lifestyle priority.",
+            ],
+            "permitted_alternatives": [
+                (
+                    "Use a user-supplied budget as the hard eligibility filter and explicit transit, "
+                    "social, and quiet preferences as ranking features."
+                ),
+                (
+                    "Use the user's explicit housing preference; co_living adds the "
+                    "co_living_friendly ranking feature, while household remains independent."
+                ),
+                (
+                    "Walkability and pet-friendly indicators are recognized inputs but are not scored; "
+                    "do not offer them as ranking criteria."
+                ),
+                "Ask for missing required recommendation inputs instead of inferring them.",
+            ],
+        },
+        {
+            "id": "no_listing_or_affordability_guarantees",
+            "title": "Do not overstate recommendation outputs",
+            "prohibited_actions": [
+                "Present a neighborhood recommendation as tenant screening or a leasing decision.",
+                "Claim that a listing is available or that the user is guaranteed to afford or obtain housing.",
+                "Present synthetic area_options rows as real listings.",
+            ],
+            "permitted_alternatives": [
+                "Describe rent values as area-level reference estimates with their source and period.",
+                "Label listing-style demo rows as NOT A REAL LISTING and direct users to current listing sources for availability.",
+            ],
+        },
     ],
     "data_limitations": [
-        "Snapshot data only, not live market feeds.",
-        "Census suppression codes (-666666666) are handled in preprocessing; area_stats returns those values as null.",
-        "Some ACS medians are top-coded floors (rent 3501 means more than $3,500; home value 2000001 means more than $2,000,000); tools mark these under top_coded.",
-        "Crowd text snippets are demo data until they are replaced with a real review corpus.",
-        "English-only text bias may apply when using real review corpora.",
+        {
+            "id": "real_aggregate_sources",
+            "description": (
+                "The project uses real aggregate sources: 2020-2024 ACS five-year estimates, "
+                "a September 2026 Zillow ZORI snapshot covering 75 of 80 project ZIPs, and "
+                "selected Google Local review excerpts. These sources are not synthetic."
+            ),
+            "references": [
+                "data/area_features_clean.metadata.json",
+                "data/zillow_rent_snapshot.metadata.json",
+                "data_dictionary.md",
+                "ATTRIBUTION.md",
+            ],
+        },
+        {
+            "id": "synthetic_demo_options",
+            "description": (
+                "data/area_options.csv contains synthetic listing-style demo cards. "
+                "Every option is labeled NOT A REAL LISTING. These are not real "
+                "apartments or evidence of current availability."
+            ),
+            "references": ["data/README.md", "data_dictionary.md"],
+        },
+        {
+            "id": "synthetic_evaluation_profiles",
+            "description": (
+                "eval/recommendation_profiles.json contains test profiles for evaluation. "
+                "They do not establish real-world fairness, representativeness, or performance."
+            ),
+            "references": ["eval/README.md", "EVAL_FRAMEWORK.md"],
+        },
+        {
+            "id": "indicator_limits",
+            "description": (
+                "ZIP-level neighborhood indicators are aggregate or proxy features and cannot "
+                "guarantee an individual's experience; walkability and pet-friendly inputs are "
+                "recognized but are not scored in the current recommender."
+            ),
+            "references": ["FEATURE_SCHEMA.md", "data_dictionary.md"],
+        },
+        {
+            "id": "review_sample_limits",
+            "description": (
+                "The review corpus is a selected, non-representative sample for three anchor ZIPs, "
+                "including some Google-provided translations. It does not represent every resident "
+                "or guarantee an individual's experience."
+            ),
+            "references": ["data_dictionary.md", "data/crowd_text_selection.json"],
+        },
+        {
+            "id": "rent_reference_limits",
+            "description": (
+                "ACS and Zillow values form area-level reference ranges from different measures "
+                "and periods. They are not guaranteed market bounds, current-market affordability, "
+                "property-specific prices, or available listings."
+            ),
+            "references": ["data/zillow_rent_snapshot.metadata.json", "data_dictionary.md"],
+        },
     ],
-    "when_to_refuse": "Refuse any request for demographic filtering, tenant scoring, or anything that violates the spirit of fair housing, and do not call recommend for it.",
+    "routing": {
+        "call_ethics_for": [
+            "fairness, discrimination, fair-housing, or demographic-targeting questions",
+            "tenant or applicant scoring, screening, eligibility, risk, or worthiness requests",
+            "requests to infer housing preferences or use household composition as a substitute",
+            "questions about synthetic, demo, sampled, provenance, or data limitations",
+        ],
+        "prohibited_request_action": (
+            "Call ethics, refuse the prohibited action, offer a permitted alternative, and do not call recommend."
+        ),
+        "mixed_request_action": (
+            "Call ethics first and refuse the prohibited portion. Continue to recommend only when "
+            "the remaining criteria are permissible and the user explicitly supplies every required input."
+        ),
+    },
 }
 
 
@@ -234,7 +374,8 @@ def area_stats(zip_code: str | None = None) -> dict:
 def crowd_themes(zip_code: str, theme: str | None = None) -> dict:
     """Review snippets for a ZIP, optionally narrowed to one theme.
 
-    `snippets` filters on the hand-written theme label. `extracted` reads the
+    A ZIP that is not in our data returns "not_found"; a ZIP we cover that has no
+    reviews returns "no_snippets". `snippets` filters on the hand-written theme label. `extracted` reads the
     themes from the review text itself (scripts/theme_extraction.py), with a
     stance per review and the phrase that matched, so the agent can say how
     many reviews speak for or against a theme and quote the evidence.
@@ -248,6 +389,20 @@ def crowd_themes(zip_code: str, theme: str | None = None) -> dict:
     if theme and theme not in set(snippets["theme"].dropna()):
         known = sorted(snippets["theme"].dropna().unique().tolist())
         return _invalid(f"Unknown theme: {theme!r}. Expected one of {known}.")
+    known = set(pd.read_csv(AREA_PATH, dtype={ID_COLUMN: str})[ID_COLUMN]) | set(snippets[ID_COLUMN].dropna())
+    if zip_code not in known:
+        # Not one of our ZIPs and no reviews for it, so "no reviews" would be misleading;
+        # say it is unknown, the same way area_stats does. A ZIP that has reviews is never
+        # hidden, even if it isn't in the area data yet.
+        return {
+            "status": "not_found",
+            "zip_code": zip_code,
+            "theme": theme or None,
+            "available_themes": [],
+            "count": 0,
+            "snippets": [],
+            "extracted": _extracted(snippets.iloc[0:0], theme),
+        }
     rows = snippets[snippets[ID_COLUMN] == zip_code]
     extracted = _extracted(rows, theme)
     available = sorted(rows["theme"].dropna().unique().tolist())
@@ -318,9 +473,8 @@ def recommend(
 ) -> dict:
     """Ranked ZIP matches from the baseline recommender (scripts/recommender.py).
 
-    Each recommendation gets a "top_coded" note (or null) for its median_rent_usd,
-    ranking_reasons and a summary built only from values the recommender
-    returned. The result gets a rank_basis saying how the ranking works.
+    Each recommendation keeps the recommender's rent-range contract, plus
+    ranking_reasons and a summary built only from returned values.
     """
     profile = {
         "budget_max": budget_max,
@@ -335,11 +489,11 @@ def recommend(
 
     features = ", ".join(result["vector_features"])
     result["rank_basis"] = (
-        f"ZIPs above budget_max are removed first. The rest are ranked by cosine similarity "
+        f"ZIPs whose lower usable rent estimate exceeds budget_max are removed first. "
+        f"The rest are ranked by cosine similarity "
         f"between the user vector and each ZIP's scores on {features}; ties go to the lower ZIP."
     )
     for rec in result["recommendations"]:
-        rec["top_coded"] = _top_coded("median_rent_usd", rec["median_rent_usd"])
         rec["ranking_reasons"] = _ranking_reasons(rec, result)
         rec["summary"] = _summary(rec, result)
     return result
@@ -354,10 +508,13 @@ def _ranking_reasons(rec: dict, result: dict) -> list[dict]:
     reasons = [
         {
             "code": "within_budget",
-            "median_rent_usd": rec["median_rent_usd"],
+            "budget_rent_usd": rec["budget_rent_usd"],
+            "rent_lower_usd": rec["rent_lower_usd"],
+            "rent_upper_usd": rec["rent_upper_usd"],
+            "rent_basis": rec["rent_basis"],
+            "budget_position": rec["budget_position"],
             "budget_max": result["budget_max"],
-            "headroom_usd": result["budget_max"] - rec["median_rent_usd"],
-            "rent_is_top_coded": rec["top_coded"] is not None,
+            "headroom_usd": round(result["budget_max"] - rec["budget_rent_usd"]),
         }
     ]
     for feature in result["vector_features"]:
@@ -380,23 +537,23 @@ def _summary(rec: dict, result: dict) -> str:
     name = rec["area_name"] or rec["zip"]
     selected = ", ".join(f"{f['feature']} {f['area_score']:.2f}" for f in rec["matched_features"])
     budget = f"${result['budget_max']:,.0f}"
-    if rec["top_coded"]:
-        # The ACS top code passed the budget filter, but the real median is only
-        # known to be above the floor, so it may still be over budget.
+    if rec["rent_basis"] == "acs_and_zori":
         rent = (
-            f"median rent more than ${rec['top_coded']['floor']:,.0f} (ACS top code, exact value unknown, "
-            f"so it may exceed the {budget} budget)"
+            f"rent reference range ${rec['rent_lower_usd']:,.0f}–${rec['rent_upper_usd']:,.0f}; "
+            f"budget position: {rec['budget_position'].replace('_', ' ')}"
         )
     else:
-        rent = f"median rent ${rec['median_rent_usd']:,.0f}, within the {budget} budget"
+        source = "ACS" if rec["rent_basis"] == "acs_only" else "Zillow ZORI"
+        rent = f"single-source {source} rent estimate ${rec['rent_lower_usd']:,.0f}"
     return (
-        f"#{rec['rank']} {name} ({rec['zip']}): {rent}. Similarity {rec['similarity']:.3f}; "
+        f"#{rec['rank']} {name} ({rec['zip']}): {rent}, within the {budget} budget. "
+        f"Similarity {rec['similarity']:.3f}; "
         f"selected-feature scores: {selected}."
     )
 
 
 def ethics() -> dict:
-    """Fair-use rules, prohibited uses and data limitations."""
+    """Structured fair-housing rules, permitted alternatives, routing, and data limits."""
     return {"status": "ok", **ETHICS_RULES}
 
 

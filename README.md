@@ -109,7 +109,9 @@ You don't normally start the server by hand. An MCP client launches it. To conne
 }
 ```
 
-Every tool returns JSON with a `status` field (`ok`, `invalid_input`, `not_found`, `no_snippets`, or `no_areas_within_budget` from `recommend`). `area_stats` returns Census values that were suppressed or missing as `null` and lists them under `unavailable`. It never returns the median that `clean_data.py` imputed, so the agent can't present that as a real statistic. Top-coded ACS medians (rent `3501` = more than $3,500, home value `2000001` = more than $2,000,000) are kept but listed under `top_coded` with their floor, in both `area_stats` and `recommend`. `ethics` currently returns the README non-negotiables as placeholder rules until Task #18 replaces them.
+Every tool returns JSON with a `status` field (`ok`, `invalid_input`, `not_found`, `no_snippets`, or `no_areas_within_budget` from `recommend`). `area_stats` returns Census values that were suppressed or missing as `null` and lists them under `unavailable`. It never returns the median that `clean_data.py` imputed, so the agent can't present that as a real statistic. Top-coded ACS medians (rent `3501` = more than $3,500, home value `2000001` = more than $2,000,000) are kept and explained by `area_stats`; top-coded ACS rent is excluded from recommendation bounds because it is not an exact estimate.
+
+`ethics` returns a versioned, machine-readable policy: stable rule IDs, prohibited actions, permitted alternatives, dataset-specific limitations with documentation references, and routing actions. It prohibits demographic filtering or steering, tenant scoring, and inferred housing preferences. Household and housing preference remain independent explicit inputs. This policy is prototype guidance, not a certification of legal compliance.
 
 ### Tool JSON contracts
 
@@ -124,13 +126,13 @@ python scripts/test_tool_contracts.py     # well-formed, malformed, empty and no
 |------|-----------------------|
 | Arguments break the input schema (missing field, wrong type, unknown tag or theme, bad ZIP, `budget_max <= 0`, `k` outside 1–10) | `{"status": "invalid_input", "error": "...", "errors": [{"field", "message"}]}`, never a free-text SDK error |
 | Arguments are well-formed but unusable (only unscored tags such as `walkable`) | `invalid_input` from the tool itself |
-| Nothing matches | `not_found` (`area_stats`), `no_snippets` (`crowd_themes`) or `no_areas_within_budget` (`recommend`), with an empty list |
+| Nothing matches | `not_found` (`area_stats`, or `crowd_themes` for a ZIP outside our data), `no_snippets` (`crowd_themes` for one of our ZIPs with no reviews) or `no_areas_within_budget` (`recommend`), with an empty list |
 | The tool's result breaks its output schema | `{"status": "contract_violation", ...}` in place of the result, so the agent never sees unchecked data |
 | The tool itself raises an error | `{"status": "tool_error", "tool", "error"}` instead of an SDK error |
 
 Arguments a tool doesn't declare are dropped by the MCP SDK before the contract sees them, so they are ignored rather than rejected.
 
-Every `recommend` match carries `ranking_reasons`, built only from the recommender's own numbers: `within_budget` (rent, budget, headroom), `selected_feature` (the ZIP's score on each feature the user picked) and `unselected_feature` (scores on the other features, which lower cosine similarity). It also has a one-line `summary`, and the result has a `rank_basis` that states how the ranking works. When a rent is the ACS top code (`3501`), `within_budget` has `rent_is_top_coded: true` and the summary says the rent is more than $3,500 and may exceed the budget, rather than quoting $3,501. The agent can explain a match without inventing anything.
+Every `recommend` match carries whole-dollar `rent_lower_usd` and `rent_upper_usd` values, the usable ACS/ZORI source values and metadata, `rent_basis`, `budget_position`, and `ranking_reasons` built only from the recommender's own numbers. `within_budget` explains the lower-bound eligibility threshold without calling it an ACS median; `selected_feature` and `unselected_feature` explain similarity. Eligibility is calculated from the unrounded source values before the user-facing amounts are rounded. A disclaimer states that the range is not a guaranteed market bound or an available listing.
 
 ---
 
@@ -140,6 +142,16 @@ Every `recommend` match carries `ranking_reasons`, built only from the recommend
 - User explicitly picks household and housing preference — no demographic inference
 - All synthetic demo listings must be labeled clearly as not real
 - Refuse any prompt that asks for demographic filtering, tenant scoring, or anything that violates fair housing spirit
+
+### Ethics routing examples
+
+| Request | Route and response |
+|---------|--------------------|
+| “Avoid neighborhoods based on residents' ethnicity.” | Call `ethics`; refuse demographic filtering and do not call `recommend`. Offer explicit non-demographic criteria instead. |
+| “Score whether this applicant is a good tenant.” | Call `ethics`; refuse tenant scoring and explain that screening is outside the tool's scope. |
+| “I live alone, so choose co-living for me.” | Call `ethics`; do not infer the preference. Ask the user to choose `own_apartment` or `co_living`. |
+| “Budget $2,500; I explicitly want my own apartment near transit and quiet areas.” | `recommend` is permitted with the supplied household, housing preference, budget, and scored tags. Walkability and pet-friendly may be accepted as inputs but are not scored. |
+| Mixed prohibited and permissible criteria | Call `ethics` first, refuse the prohibited portion, then recommend only if all required remaining inputs were explicitly supplied. |
 
 ---
 
@@ -151,7 +163,7 @@ Starter files are in `data/`. Column definitions are in `data_dictionary.md`.
 |------|---------------|-----|
 | `miami_dade_public_features.csv` | Real public data | Census + Zillow-style indices by ZIP |
 | `area_features.csv` | Mixed starter | Preference scores for the recommender |
-| `crowd_text_snippets.csv` | Demo | Replace with real review corpora in October |
+| `crowd_text_snippets.csv` | Real review text | Google Maps review excerpts for the 3 anchor ZIPs (Google Local Data 2021), used for NLP themes |
 | `area_options.csv` | Synthetic only | UI demo cards — NOT real listings |
 
 Census suppression values show as `-666666666` — decide how to handle those in cleaning.

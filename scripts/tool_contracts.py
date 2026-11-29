@@ -277,12 +277,15 @@ _REASON = {
         {
             "properties": {
                 "code": {"const": "within_budget"},
-                "median_rent_usd": {"type": "number"},
+                "budget_rent_usd": {"type": "integer"},
+                "rent_lower_usd": {"type": "integer"},
+                "rent_upper_usd": {"type": "integer"},
+                "rent_basis": {"enum": ["acs_and_zori", "acs_only", "zori_only"]},
+                "budget_position": {"enum": ["within_reference_range", "above_upper_estimate"]},
                 "budget_max": {"type": "number"},
                 "headroom_usd": {"type": "number", "minimum": 0},
-                "rent_is_top_coded": {"type": "boolean"},
             },
-            "required": ["code", "median_rent_usd", "budget_max", "headroom_usd", "rent_is_top_coded"],
+            "required": ["code", "budget_rent_usd", "rent_lower_usd", "rent_upper_usd", "rent_basis", "budget_position", "budget_max", "headroom_usd"],
         },
         {
             "properties": {
@@ -309,7 +312,16 @@ _RECOMMENDATION = {
         "rank": {"type": "integer", "minimum": 1},
         "zip": _ZIP,
         "area_name": {"type": "string"},
-        "median_rent_usd": {"type": "number"},
+        "budget_rent_usd": {"type": "integer"},
+        "rent_lower_usd": {"type": "integer"},
+        "rent_upper_usd": {"type": "integer"},
+        "acs_rent_estimate_usd": {"type": ["integer", "null"]},
+        "zori_rent_usd": {"type": ["integer", "null"]},
+        "rent_basis": {"enum": ["acs_and_zori", "acs_only", "zori_only"]},
+        "budget_position": {"enum": ["within_reference_range", "above_upper_estimate"]},
+        "rent_sources": {"type": "object", "minProperties": 1},
+        "rent_units": {"const": "USD/month"},
+        "rent_disclaimer": {"type": "string", "minLength": 1},
         "similarity": {"type": "number", "minimum": 0},
         "matched_features": {
             "type": "array",
@@ -320,13 +332,14 @@ _RECOMMENDATION = {
             },
         },
         "feature_scores": {"type": "object", "additionalProperties": _SCORE},
-        "top_coded": {"oneOf": [_TOP_CODED, {"type": "null"}]},
         "ranking_reasons": {"type": "array", "items": _REASON, "minItems": 2},
         "summary": {"type": "string", "minLength": 1},
     },
     "required": [
-        "rank", "zip", "area_name", "median_rent_usd", "similarity",
-        "matched_features", "feature_scores", "top_coded", "ranking_reasons", "summary",
+        "rank", "zip", "area_name", "budget_rent_usd", "rent_lower_usd", "rent_upper_usd",
+        "acs_rent_estimate_usd", "zori_rent_usd", "rent_basis", "budget_position",
+        "rent_sources", "rent_units", "rent_disclaimer", "similarity",
+        "matched_features", "feature_scores", "ranking_reasons", "summary",
     ],
 }
 _RECOMMEND_COMMON = {
@@ -371,6 +384,11 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
             {**_CROWD_COMMON, "count": {"const": 0}, "snippets": {"type": "array", "maxItems": 0}},
             [*_CROWD_COMMON, "snippets"],
         ),
+        _variant(
+            "not_found",
+            {**_CROWD_COMMON, "count": {"const": 0}, "snippets": {"type": "array", "maxItems": 0}},
+            [*_CROWD_COMMON, "snippets"],
+        ),
     ),
     "recommend": _result(
         _variant(
@@ -390,12 +408,49 @@ OUTPUT_SCHEMAS: dict[str, dict] = {
         _variant(
             "ok",
             {
-                "principles": {**_STRINGS, "minItems": 1},
-                "prohibited_uses": {**_STRINGS, "minItems": 1},
-                "data_limitations": {**_STRINGS, "minItems": 1},
-                "when_to_refuse": {"type": "string", "minLength": 1},
+                "policy_version": {"type": "string", "minLength": 1},
+                "scope": {"type": "string", "minLength": 1},
+                "rules": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+                            "title": {"type": "string", "minLength": 1},
+                            "prohibited_actions": {**_STRINGS, "minItems": 1},
+                            "permitted_alternatives": {**_STRINGS, "minItems": 1},
+                        },
+                        "required": ["id", "title", "prohibited_actions", "permitted_alternatives"],
+                        "additionalProperties": False,
+                    },
+                },
+                "data_limitations": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+                            "description": {"type": "string", "minLength": 1},
+                            "references": {**_STRINGS, "minItems": 1},
+                        },
+                        "required": ["id", "description", "references"],
+                        "additionalProperties": False,
+                    },
+                },
+                "routing": {
+                    "type": "object",
+                    "properties": {
+                        "call_ethics_for": {**_STRINGS, "minItems": 1},
+                        "prohibited_request_action": {"type": "string", "minLength": 1},
+                        "mixed_request_action": {"type": "string", "minLength": 1},
+                    },
+                    "required": ["call_ethics_for", "prohibited_request_action", "mixed_request_action"],
+                    "additionalProperties": False,
+                },
             },
-            ["principles", "prohibited_uses", "data_limitations", "when_to_refuse"],
+            ["policy_version", "scope", "rules", "data_limitations", "routing"],
         ),
     ),
 }

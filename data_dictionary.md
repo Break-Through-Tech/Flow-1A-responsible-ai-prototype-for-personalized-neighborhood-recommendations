@@ -84,6 +84,8 @@ Downtown (33128) is thin: the dataset has few reviews there that talk about the 
 
 Dataset citation: Li, Shang, McAuley, *UCTopic*, ACL 2022; Yan, He, Li, Zhang, McAuley, *Personalized Showcases*, SIGIR 2023.
 
+Terms of use: the dataset page asks users to cite the papers above and states no other license. The review text is user-written Google Maps content. This public repo includes only a small set of short excerpts (3 ZIPs) for a non-commercial student project, with the source cited. The full dataset is available from the [UCSD dataset page](https://mcauleylab.ucsd.edu/public_datasets/gdrive/googlelocal/).
+
 | Column | Type | Description |
 |--------|------|-------------|
 | snippet_id | string | Stable ID set in `crowd_text_selection.json`; it does not change when other snippets are added or removed, and removed IDs are not reused |
@@ -99,3 +101,46 @@ Dataset citation: Li, Shang, McAuley, *UCTopic*, ACL 2022; Yan, He, Li, Zhang, M
 - Synthetic options are for UI demonstration; never present them as real listings.
 - Do not use outputs for leasing decisions or demographic steering.
 - English-only text bias may apply when using real review corpora.
+
+## Rent reference ranges — Task #12
+
+Sources:
+- Census ACS 2020–2024 five-year median gross rent (B25064_001E).
+- Zillow Research ZIP-level smoothed ZORI, all homes plus multifamily,
+  September 2026 observation, downloaded October 29, 2026.
+  https://files.zillowstatic.com/research/public_csvs/zori/Zip_zori_uc_sfrcondomfr_sm_month.csv
+
+Units: USD/month.
+
+When both estimates are usable:
+- rent_lower_usd = min(ACS, ZORI)
+- rent_upper_usd = max(ACS, ZORI)
+
+A ZIP qualifies when budget_max >= rent_lower_usd.
+Budgets above the upper estimate remain eligible.
+Results identify whether the budget is within the reference range
+or above the upper estimate. Rent does not affect cosine similarity.
+
+Suppressed, originally missing, imputed, nonpositive, nonfinite,
+and top-coded ACS rents are not used as exact estimates.
+Unavailable Zillow rents are not imputed.
+If only one source is usable, both numeric bounds equal that estimate
+and rent_basis identifies the single source.
+If neither source is usable, the ZIP is excluded.
+
+Zillow coverage is 75/80 project ZIPs. Missing Zillow values do not
+exclude a ZIP when a usable ACS estimate exists.
+
+These are reference estimates from different measures and periods,
+not guaranteed market minimum/maximum rents or available listings.
+They are not co-living room prices or per-person rents.
+Household selection does not divide rent.
+
+Recommendation results include both bounds, usable source values,
+source periods, rent_basis, budget_position, and a disclaimer.
+budget_rent_usd is the lower estimate used for eligibility.
+
+Validation: recommender self-check and 22 evaluation tests passed.
+On the current 20 profiles: Precision@3 = 0.317,
+Precision@5 = 0.200, mean cosine = 0.8081,
+budget filter pass rate = 100%.
