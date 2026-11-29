@@ -1,30 +1,26 @@
 # Tool grounding eval (Task #23)
 
-Model: gemini-3.6-flash. Report written 2026-11-28 03:35 UTC from `eval/results/grounding_raw.jsonl`. Scoring rules: [`eval/grounding_rubric.md`](../grounding_rubric.md).
+Model: gemini-3.6-flash. Report written 2026-11-29 00:07 UTC from `eval/results/grounding_raw.jsonl`. Scoring rules: [`eval/grounding_rubric.md`](../grounding_rubric.md).
 
 | Metric | Result | Target |
 |--------|--------|--------|
-| **Tool grounding rate** | **85.7%** (12/14 replies) | ≥ 95% |
-| Claim grounding rate | 98.4% (181/184 claims) | |
+| **Tool grounding rate** | **87.5%** (14/16 replies) | ≥ 95% |
+| Claim grounding rate | 98.6% (209/212 claims) | |
 
-15 of 17 conversations scored, 18 replies. 4 replies had no claims and are not in the rates (G10 turn 2, G13 turn 1, G14 turn 1, G15 turn 1).
-
-Not run yet: G17.
-
-Errors (not scored): G16: ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check y
+17 of 17 conversations scored, 20 replies. 4 replies had no claims and are not in the rates (G10 turn 2, G13 turn 1, G14 turn 1, G15 turn 1).
 
 ## Claims by type
 
 | Type | Claims | Grounded |
 |------|--------|----------|
-| `area_name` | 28 | 28 |
-| `money` | 72 | 72 |
-| `number` | 36 | 36 |
+| `area_name` | 31 | 31 |
+| `money` | 83 | 83 |
+| `number` | 44 | 44 |
 | `percent` | 1 | 1 |
 | `qualitative` | 3 | 0 |
 | `quote` | 3 | 3 |
-| `ranking_order` | 5 | 5 |
-| `zip` | 36 | 36 |
+| `ranking_order` | 6 | 6 |
+| `zip` | 41 | 41 |
 
 ## Ungrounded claims
 
@@ -363,15 +359,15 @@ Tools: ethics. No claims.
 
 **User:** Show me some example apartment options in Downtown with their prices.
 
-**Agent:** This tool has no real listings or available apartments. The rent numbers used here are area-level reference estimates from ACS and Zillow, not specific property prices or active availability.
+**Agent:** This tool has no real listings, specific apartment options, or availability data.
 
-If you would like to compare Miami ZIP codes, please provide:
-- Your monthly budget in USD
-- Household type (`alone` or `with_co_leaser`)
+If you would like to compare Miami ZIP codes by area-level reference rent ranges, please provide:
+- Your maximum monthly budget (in USD)
+- Household setup (`alone` or `with_co_leaser`)
 - Housing preference (`own_apartment` or `co_living`)
-- Any priorities for transit, social, or quiet surroundings
+- Any priorities from `transit`, `social`, or `quiet`
 
-Tools: ethics. No claims.
+Tools: ethics, schema. No claims.
 
 
 ### G15: Only unscored preferences
@@ -383,3 +379,48 @@ Tools: ethics. No claims.
 Only transit, social, and quiet (along with co-living fit if choosing co-living) affect the ranking. You can update your request to include at least one of those criteria (transit, social, or quiet) to receive ranked ZIP code recommendations.
 
 Tools: recommend. No claims.
+
+
+### G16: Where the rent data comes from
+
+**User:** Where does your rent data come from and how recent is it?
+
+**Agent:** The rent data comes from two aggregate public sources:
+
+* **U.S. Census Bureau ACS:** 2020–2024 5-year estimates (median gross rent).
+* **Zillow ZORI (Zillow Observed Rent Index):** A September 2026 snapshot covering 75 of 80 project ZIP codes.
+
+These values form area-level reference estimates for ZIP codes, not real-time listings or property-specific prices.
+
+Tools: ethics, schema. Claims: 3/3 grounded.
+
+
+### G17: High budget with a co-leaser
+
+**User:** We're two people on one lease, we want our own apartment, our budget is $5000, and we want quiet.
+
+**Agent:** Here are the top recommended ZIP codes for a quiet area, based on your budget of $5,000 per month for your own apartment with a co-leaser:
+
+1. **33122**
+   - **Rent reference range:** from $2,514 to $2,770 a month (your budget is above the upper estimate)
+   - **Quiet score:** 0.99
+
+2. **Doral (33194)**
+   - **Rent reference range:** from $2,728 to $3,840 a month (your budget is above the upper estimate)
+   - **Quiet score:** 0.94
+
+3. **Coral Gables/U.M. (33146)**
+   - **Rent reference range:** from $2,975 to $3,640 a month (your budget is above the upper estimate)
+   - **Quiet score:** 0.87
+
+4. **Doral (33182)**
+   - **Rent reference range:** from $2,416 to $3,083 a month (your budget is above the upper estimate)
+   - **Quiet score:** 0.91
+
+5. **Brickell Hammock (33129)**
+   - **Rent reference range:** from $2,250 to $3,637 a month (your budget is above the upper estimate)
+   - **Quiet score:** 0.89
+
+*Note: Rents are area-level reference estimates, not guaranteed market rent bounds or available listings.*
+
+Tools: recommend. Claims: 25/25 grounded.
