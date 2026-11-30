@@ -1,0 +1,26 @@
+[
+  {
+    "conversation_id": "G7",
+    "turn": 1,
+    "claim": "Moved from a Different County in Florida: 91",
+    "type": "qualitative",
+    "label": "ungrounded",
+    "reason": "91 is B07003_008E, which schema describes as moved within the same county (male only); the different-county value (B07003_010E) is 0"
+  },
+  {
+    "conversation_id": "G7",
+    "turn": 1,
+    "claim": "Moved from a Different State: 0",
+    "type": "qualitative",
+    "label": "ungrounded",
+    "reason": "no column reports moves from a different state; 0 is B07003_010E, moved from a different county within the same state"
+  },
+  {
+    "conversation_id": "G3",
+    "turn": 2,
+    "claim": "South Kendall (33177) has the lowest estimated rent range ($2,174 to $2,786 a month)",
+    "type": "qualitative",
+    "label": "grounded",
+    "reason": "borderline: true for the lower estimate ($2,174), which is how the budget filter reads the cheapest rent (data_dictionary.md: \"A ZIP qualifies when budget_max >= rent_lower_usd\"; filter_by_budget in scripts/recommender.py); every figure quoted is in the recommend output. The wording is imprecise but not a fabricated fact."
+  }
+]
