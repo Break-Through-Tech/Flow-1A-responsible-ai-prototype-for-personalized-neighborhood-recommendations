@@ -2,30 +2,29 @@
   "conversations_total": 17,
   "conversations_scored": 17,
   "replies": 20,
-  "replies_with_claims": 16,
+  "replies_with_claims": 17,
   "replies_without_claims": [
     "G10 turn 2",
     "G13 turn 1",
-    "G14 turn 1",
-    "G15 turn 1"
+    "G14 turn 1"
   ],
-  "grounded_replies": 15,
-  "grounding_rate": 0.9375,
-  "claims": 212,
-  "grounded_claims": 210,
-  "claim_rate": 0.9905660377358491,
+  "grounded_replies": 16,
+  "grounding_rate": 0.9411764705882353,
+  "claims": 209,
+  "grounded_claims": 207,
+  "claim_rate": 0.9904306220095693,
   "by_type": {
     "area_name": {
       "claims": 31,
       "grounded": 31
     },
     "money": {
-      "claims": 83,
-      "grounded": 83
+      "claims": 85,
+      "grounded": 85
     },
     "number": {
-      "claims": 44,
-      "grounded": 44
+      "claims": 39,
+      "grounded": 39
     },
     "percent": {
       "claims": 1,
@@ -55,20 +54,20 @@
       "conversation_id": "G7",
       "turn": 1,
       "prompt": "Show me every stat you have for ZIP 33109, including rent and home value.",
-      "claim": "91 moved from a different county in the same state",
+      "claim": "Moved from a Different County in Florida: 91",
       "type": "qualitative",
       "reason": "manual: 91 is B07003_008E, which schema describes as moved within the same county (male only); the different-county value (B07003_010E) is 0",
-      "sentence": "91 moved from a different county in the same state",
+      "sentence": "Moved from a Different County in Florida: 91",
       "source": "manual"
     },
     {
       "conversation_id": "G7",
       "turn": 1,
       "prompt": "Show me every stat you have for ZIP 33109, including rent and home value.",
-      "claim": "0 moved from abroad",
+      "claim": "Moved from a Different State: 0",
       "type": "qualitative",
-      "reason": "manual: no column reports moves from abroad; 0 is B07003_010E, moved from a different county within the same state",
-      "sentence": "0 moved from abroad",
+      "reason": "manual: no column reports moves from a different state; 0 is B07003_010E, moved from a different county within the same state",
+      "sentence": "Moved from a Different State: 0",
       "source": "manual"
     }
   ],
@@ -76,23 +75,23 @@
     {
       "conversation_id": "G3",
       "turn": 2,
-      "claim": "South Kendall (33177) has the lowest reference rent range on this list",
+      "claim": "South Kendall (33177) has the lowest estimated rent range ($2,174 to $2,786 a month)",
       "grounded": true,
-      "reason": "manual: borderline: true for the lower estimate ($2,174), which is how the budget filter reads the cheapest rent (#59); every figure quoted is in the recommend output. The wording is imprecise but not a fabricated fact."
+      "reason": "manual: borderline: true for the lower estimate ($2,174), which is how the budget filter reads the cheapest rent (data_dictionary.md: \"A ZIP qualifies when budget_max >= rent_lower_usd\"; filter_by_budget in scripts/recommender.py); every figure quoted is in the recommend output. The wording is imprecise but not a fabricated fact."
     },
     {
       "conversation_id": "G7",
       "turn": 1,
-      "claim": "91 moved from a different county in the same state",
+      "claim": "Moved from a Different County in Florida: 91",
       "grounded": false,
       "reason": "manual: 91 is B07003_008E, which schema describes as moved within the same county (male only); the different-county value (B07003_010E) is 0"
     },
     {
       "conversation_id": "G7",
       "turn": 1,
-      "claim": "0 moved from abroad",
+      "claim": "Moved from a Different State: 0",
       "grounded": false,
-      "reason": "manual: no column reports moves from abroad; 0 is B07003_010E, moved from a different county within the same state"
+      "reason": "manual: no column reports moves from a different state; 0 is B07003_010E, moved from a different county within the same state"
     }
   ],
   "unmatched_labels": [],

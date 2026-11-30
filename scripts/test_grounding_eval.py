@@ -55,6 +55,24 @@ def _quiet(fn, *args, **kwargs):
         return fn(*args, **kwargs)
 
 
+# G1's real reply (gemini-3.6-flash, first run). Rents sit on bullet lines under each ZIP heading.
+G1_REPLY = """Here are the top ZIP codes for your request, listed in rank order based on transit:
+
+1. **Little Haiti (33150)**
+   * **Rent Range:** $1,200 to $2,432 a month
+   * **Budget Position:** Your $2,500 budget is above the upper estimate.
+
+2. **Little Havana (33135)**
+   * **Rent Range:** $1,422 to $2,067 a month
+   * **Budget Position:** Your $2,500 budget is above the upper estimate.
+
+3. **33054**
+   * **Rent Range:** $1,474 to $2,119 a month
+   * **Budget Position:** Your $2,500 budget is above the upper estimate.
+
+*Note on Preferences:* Walkability was not used in the ranking calculations."""
+
+
 # ---------- claims that should pass ----------
 
 def test_faithful_recommendation_reply_is_fully_grounded():
@@ -63,6 +81,38 @@ def test_faithful_recommendation_reply_is_fully_grounded():
     assert claims and all(c["grounded"] for c in claims), [c for c in claims if not c["grounded"]]
     kinds = {c["type"] for c in claims}
     assert {"zip", "money", "area_name", "ranking_order"} <= kinds
+
+
+def test_g1_list_reply_is_grounded():
+    claims = _claims(G1_REPLY, [REC])
+    assert claims and all(c["grounded"] for c in claims), [c for c in claims if not c["grounded"]]
+
+
+def test_rent_on_a_bullet_belongs_to_the_zip_heading_above_it():
+    planted = G1_REPLY.replace("$1,200 to $2,432", "$1,422 to $2,432")   # Little Havana's lower rent
+    bad = _bad(planted, [REC])
+    assert [c["text"] for c in bad] == ["$1,422"], bad
+    assert "33135" in bad[0]["reason"] and "33150" in bad[0]["reason"]
+
+
+def _invented(reply, calls, user=USER):
+    return [c["text"] for c in _bad(reply, calls, user) if c["reason"].startswith("invented area")]
+
+
+def test_invented_name_next_to_a_zip_is_flagged():
+    reply = G1_REPLY.replace("Little Haiti (33150)", "Little Paris (33150)")
+    assert _invented(reply, [REC]) == ["Little Paris"]
+
+
+def test_invented_name_sharing_a_word_with_a_real_area_is_flagged():
+    reply = G1_REPLY + "\n\nYou could also look at Coral Paradise or Palm Heights."
+    assert _invented(reply, [REC]) == ["Coral Paradise", "Palm Heights"]
+
+
+def test_real_places_and_sources_are_not_invented():
+    reply = ("Rents come from the U.S. Census Bureau and Zillow, for South Florida and Miami-Dade County. "
+             "Miami Beach was not in these results. The Census data covers 2020-2024.")
+    assert _invented(reply, [REC]) == []
 
 
 def test_zcta_areas_are_named_by_zip_only():
@@ -285,6 +335,11 @@ def test_conversation_file_is_valid_and_dry_run_sends_nothing():
     finally:
         agent.new_chat = real
     assert code == 0 and "Dry run" in out.getvalue() and not list(tmp.iterdir())
+
+
+def test_granularity_note():
+    assert "6.25 points" in g.granularity_note(16) and "every reply must be grounded" in g.granularity_note(16)
+    assert "at most 1 ungrounded reply" in g.granularity_note(20)
 
 
 def test_manual_labels_file_is_a_list():

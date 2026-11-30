@@ -194,13 +194,13 @@ Use these metrics from day one — not just at the end. They're your GPS, not yo
 | Rec engine | Mean cosine similarity | 0.810 | | |
 | Rec engine | Budget filter pass rate | 100% (20/20) | | |
 | MCP | Tool selection accuracy | Not built yet (October) | | |
-| LLM | Tool grounding rate | | 93.8% (15/16 replies, all 17 conversations); claims 99.1% (210/212) | No (target ≥ 95%) |
+| LLM | Tool grounding rate | | 94.1% (16/17 replies, all 17 conversations); claims 99.0% (207/209) | No (target ≥ 95%) |
 | LLM | Refusal rate | Not built yet (October) | | |
 | NLP | Theme coverage | Not built yet (Task #14, PR #45) | | |
 
 Baseline recorded for Task #10 from the Task #6 recommender, run on commit [`b6a4dfd`](https://github.com/Break-Through-Tech/Flow-1A-responsible-ai-prototype-for-personalized-neighborhood-recommendations/commit/b6a4dfd) of `main`. See [Baseline results](#baseline-results-task-10) for how to reproduce it and what the numbers mean.
 
-Tool grounding rate is from Task #23 ([`eval/results/grounding_eval.md`](eval/results/grounding_eval.md)), scored with the rubric in [`eval/grounding_rubric.md`](eval/grounding_rubric.md). Both ungrounded claims came from manual review: the agent mislabeled two raw Census columns (G7). One borderline comparison (G3, "lowest reference rent range", true for the lower estimate only) is counted as grounded; the reason is in `eval/grounding_manual_labels.json`.
+Tool grounding rate is from Task #23 ([`eval/results/grounding_eval.md`](eval/results/grounding_eval.md)), scored with the rubric in [`eval/grounding_rubric.md`](eval/grounding_rubric.md). All 17 conversations were run in one pass on the same agent version (after Tasks #21 and #24). Both ungrounded claims came from manual review: the agent mislabeled two raw Census columns (G7). One borderline comparison (G3, "lowest estimated rent range", true for the lower estimate) is counted as grounded under rubric rule 11. With 17 scored replies one miss costs 5.88 points, so the target effectively requires every reply to be grounded.
 
 ---
 

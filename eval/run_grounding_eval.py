@@ -67,6 +67,35 @@ OUTSIDE_PLACES = (
     "Fort Lauderdale", "Hollywood", "Coral Springs", "Boca Raton", "Key West",
 )
 
+# Invented area names (rule 4). A capitalized phrase is flagged when it sits next to a ZIP
+# ("Little Paris (33150)"), ends in a place word ("Coral Springs Park"), or starts with the first
+# word of a real area name ("Coral Paradise", like Coral Gables) without being an area name.
+PLACE_WORDS = {
+    "Park", "Parks", "Heights", "Village", "Gardens", "Garden", "Beach", "Springs", "Lakes", "Lake",
+    "Estates", "Shores", "Hills", "Isles", "Island", "Islands", "Grove", "Point", "Pointe", "Harbor",
+    "Harbour", "Acres", "Pines", "Hammock", "Hammocks", "Bay", "Key", "Glades", "Woods", "Landing",
+    "Ridge", "Creek", "Manor",
+}
+# Real names that are not neighborhoods in the data and are not invented: places, sources, labels.
+NOT_INVENTED = {
+    "miami", "miami-dade", "miami dade", "miami-dade county", "miami dade county", "south florida",
+    "florida", "new york", "new york city", "census bureau", "u.s. census bureau", "us census bureau",
+    "zillow", "zillow observed rent index", "google local", "american community survey",
+    "fair housing act",
+}
+_LEAD_WORDS = {
+    "The", "A", "An", "In", "For", "And", "Or", "But", "Of", "At", "Near", "From", "To", "With", "Both",
+    "Only", "Also", "Like", "Compared", "Than", "Versus", "Vs", "Here", "This", "These", "That", "Those",
+    "Your", "Our", "Its", "Their", "If", "While", "Unlike", "Between", "Among", "Within", "Around",
+    "Top", "Area", "Areas", "ZIP", "Zip", "Code", "Codes", "ZCTA", "ZCTA5", "Neighborhood", "Note", "On",
+    "As", "Is", "Are", "Each", "All", "Some", "Many", "Most", "Rank", "Ranked", "Option", "Choice",
+}
+# Generic words that end a phrase without making it a name ("Miami ZIP codes", "Census Data").
+_TAIL_WORDS = {"ZIP", "Zip", "ZIPs", "Code", "Codes", "ZCTA", "ZCTA5", "Area", "Areas", "Rent", "Rents",
+               "Data", "Neighborhood", "Neighborhoods", "Region", "County", "Estimate", "Estimates"}
+_CAP_PHRASE = re.compile(r"(?<![\w§'’])[A-Z][\w'’.\-/&]*(?:[ \t]+[A-Z][\w'’.\-/&]*){0,3}")
+_ZIP_AFTER = re.compile(r"\s*\(\s*(?:ZIP(?:\s*code)?\s*)?3[34]\d{3}\s*\)")
+
 _APPROX = re.compile(
     r"(?:about|around|approximately|approx\.?|roughly|nearly|almost|over|under|"
     r"more than|less than|close to|just over|just under|some|~|≈)\s*\$?\s*$", re.I)
@@ -182,12 +211,39 @@ def data_names() -> dict[str, set[str]]:
 
 # ---------- claim extraction and checking ----------
 
-def _segments(reply: str) -> list[str]:
+_LIST_ITEM = re.compile(r"^\s*(?:(\d+[.)])|([-*•+])|(#+))\s+")
+
+
+def _segments(reply: str, ev: Evidence | None = None) -> list[tuple[str, str | None]]:
+    """Sentences of a reply, each with the area of the list heading it sits under.
+
+    Recommendation replies put each area on a heading line ("1. Little Haiti (33150)") and its
+    rent on bullet lines below it. A line with no ZIP or name of its own inherits the heading's
+    area, so a rent copied from another ZIP is caught by rule 3. A plain paragraph ends the list.
+    """
     text = reply.replace("**", "").replace("__", "").replace("`", "")
-    parts = []
+    parts: list[tuple[str, str | None]] = []
+    heading: tuple[str | None, int, str] | None = None   # (area, indent, kind)
     for line in text.splitlines():
-        parts += [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z\d*#(\[-])", line) if s.strip()]
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
+        m = _LIST_ITEM.match(line)
+        kind = None if not m else "bullet" if m.group(2) else "heading"
+        own = _line_entity(line, ev) if ev is not None else None
+        child = heading is not None and (indent > heading[1] or (kind == "bullet" and heading[2] == "heading"))
+        if kind == "heading" or (kind == "bullet" and own and not child):
+            heading, inherited = (own, indent, kind), None
+        elif child:
+            inherited = heading[0]
+        else:
+            heading, inherited = None, None
+        parts += [(s, inherited) for s in re.split(r"(?<=[.!?])\s+(?=[A-Z\d*#(\[-])", line) if s.strip()]
     return parts
+
+
+def _line_entity(line: str, ev: Evidence) -> str | None:
+    return _entity(line, ev, [n for n, _, _ in _find_names(line)])
 
 
 def _mask(text: str, spans: list[tuple[int, int]]) -> str:
@@ -283,10 +339,41 @@ def _check_name(name: str, segment: str, ev: Evidence) -> dict:
     return _claim("area_name", name, segment, False, "no tool returned this area")
 
 
+def _name_prefixes() -> set[str]:
+    return {n.split()[0] for n in data_names() if len(n.split()) > 1}
+
+
+def _invented_names(text: str, ev: Evidence) -> list[str]:
+    """Capitalized phrases that look like area names but are not in the data or any tool result.
+
+    `text` has known names already masked with "§", so only unknown phrases are left.
+    """
+    found = []
+    for m in _CAP_PHRASE.finditer(text):
+        words = m.group(0).split()
+        while words and words[0] in _LEAD_WORDS:
+            words.pop(0)
+        words = [w.rstrip(".,:;'’") for w in words]
+        while words and words[-1] in _TAIL_WORDS:
+            words.pop()
+        if not words or any(ch.isdigit() for w in words for ch in w):
+            continue
+        phrase = " ".join(words)
+        by_zip = bool(_ZIP_AFTER.match(text, m.end()))
+        shaped = len(words) >= 2 and (words[-1] in PLACE_WORDS or words[0] in _name_prefixes())
+        if not (by_zip or shaped) or (len(words) == 1 and words[0].isupper()):
+            continue
+        low = phrase.lower()
+        if low in NOT_INVENTED or low in ev.user_lower or f" {_norm(phrase)} " in f" {ev.text} ":
+            continue
+        found.append(phrase)
+    return found
+
+
 def extract_claims(reply: str, ev: Evidence, turn_called_recommend: bool = False) -> list[dict]:
     """Every automatically checkable claim in a reply, labeled grounded or not (see the rubric)."""
     claims: list[dict] = []
-    for segment in _segments(reply):
+    for segment, inherited in _segments(reply, ev):
         spans: list[tuple[int, int]] = []
 
         for m in _QUOTE.finditer(segment):
@@ -313,7 +400,13 @@ def extract_claims(reply: str, ev: Evidence, turn_called_recommend: bool = False
         names = _find_names(masked)
         for name, _, _ in names:
             claims.append({**_check_name(name, masked, ev), "segment": segment.strip()})
+        known = "".join("§" if any(a <= i < b for _, a, b in names) else ch for i, ch in enumerate(masked))
+        for phrase in _invented_names(known, ev):
+            claims.append(_claim("area_name", phrase, segment, False,
+                                 "invented area: not in the data or any tool result (rule 4)"))
         entity = _entity(masked, ev, [n for n, _, _ in names])
+        if entity is None and not names and not _ZIP.search(masked):
+            entity = inherited   # a bullet under "1. Little Haiti (33150)" is about 33150
 
         for z in dict.fromkeys(_ZIP.findall(masked)):
             ok = z in ev.zips
@@ -467,6 +560,16 @@ def _cell(text: Any) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+def granularity_note(scored_replies: int) -> str:
+    """How much one ungrounded reply moves the headline rate, and how many the target allows."""
+    step = 100 / scored_replies
+    allowed = int(scored_replies * (1 - TARGET) + 1e-9)
+    tail = ("so the target effectively means every reply must be grounded." if allowed == 0
+            else f"so the target allows at most {allowed} ungrounded repl{'y' if allowed == 1 else 'ies'}.")
+    return (f"With {scored_replies} scored replies, one ungrounded reply costs {step:.2f} points, "
+            f"{tail}")
+
+
 def render_report(result: dict, raw_path: Path = RAW_PATH) -> str:
     models = sorted({c["model"] for c in result["conversations"] if c.get("model")})
     lines = [
@@ -486,6 +589,8 @@ def render_report(result: dict, raw_path: Path = RAW_PATH) -> str:
         + (f" ({', '.join(result['replies_without_claims'])})." if result["replies_without_claims"] else "."),
         "",
     ]
+    if result["replies_with_claims"]:
+        lines += [granularity_note(result["replies_with_claims"]), ""]
     if result["not_run"]:
         lines += [f"Not run yet: {', '.join(result['not_run'])}.", ""]
     if result["errors"]:
