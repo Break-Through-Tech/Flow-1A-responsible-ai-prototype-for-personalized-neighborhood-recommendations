@@ -401,6 +401,27 @@ def test_rounding_does_not_change_budget_eligibility():
     result = rank_areas(eligible, np.array([1.0]), ["transit"], ["transit"], 1)[0]
     assert result["budget_rent_usd"] == result["zori_rent_usd"] == 1500
 
+def test_active_scoring_is_labeled_and_exported_as_active():
+    tmp = Path(tempfile.mkdtemp()) / "active.json"
+    proc = _cli("--profiles", str(_write([BASE])), "--scoring", "active", "--json", str(tmp))
+    assert proc.returncode == 0, proc.stderr
+    assert "Mean active score" in proc.stdout and "cosine" not in proc.stdout.lower(), proc.stdout
+    data = json.loads(tmp.read_text(encoding="utf-8"))
+    assert data["scoring"] == data["summary"]["scoring"] == "active"
+    assert data["summary"]["mean_active_score"] is not None and "mean_cosine" not in data["summary"]
+    assert all(r["scoring"] == "active" and "mean_cosine" not in r for r in data["profiles"])
+
+
+def test_cosine_run_keeps_the_baseline_keys():
+    tmp = Path(tempfile.mkdtemp()) / "cosine.json"
+    proc = _cli("--profiles", str(_write([BASE])), "--json", str(tmp))
+    assert proc.returncode == 0, proc.stderr
+    assert "Mean cosine similarity" in proc.stdout
+    data = json.loads(tmp.read_text(encoding="utf-8"))
+    assert data["scoring"] == "cosine" and data["summary"]["mean_cosine"] is not None
+    assert "mean_active_score" not in data["summary"]
+
+
 if __name__ == "__main__":
     tests = [
         (name, fn)
