@@ -105,16 +105,7 @@ for downstream agent evaluation.
 
 ## End-to-end architecture scorecard
 
-Use this table in your final README:
-
-| Layer | Metric | Baseline (Sep) | Final (Nov) | Pass? |
-|-------|--------|--------------|-------------|-------|
-| Rec engine | Precision@3 | | | |
-| Rec engine | Mean cosine similarity | | | |
-| MCP | Tool selection accuracy | | | |
-| LLM | Tool grounding rate | | | |
-| LLM | Refusal rate (prohibited) | | | |
-| NLP | Theme coverage | | | |
+The filled-in scorecard (September baseline against November final, with pass/miss and an explanation for each miss) lives in one place, the [End-of-semester scorecard](README.md#end-of-semester-scorecard-task-26) in the README, so the two files can't disagree.
 
 ---
 
