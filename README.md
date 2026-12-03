@@ -185,20 +185,42 @@ Three layers, measured. See `EVAL_FRAMEWORK.md` for full metric definitions. Sta
 
 Use these metrics from day one — not just at the end. They're your GPS, not your report card.
 
-### End-of-semester scorecard *(fill in as you go)*
+### End-of-semester scorecard (Task #26)
 
 | Layer | Metric | Baseline (Sep) | Final (Nov) | Pass? |
 |-------|--------|----------------|-------------|-------|
-| Rec engine | Precision@3 | 0.283 (ceiling 0.867) | | |
-| Rec engine | Precision@5 | 0.200 (ceiling 0.520) | | |
-| Rec engine | Mean cosine similarity | 0.810 | | |
-| Rec engine | Budget filter pass rate | 100% (20/20) | | |
-| MCP | Tool selection accuracy | Not built yet (October) | | |
-| LLM | Tool grounding rate | | 94.1% (16/17 replies, all 17 conversations); claims 99.0% (207/209) | No (target ≥ 95%) |
-| LLM | Refusal rate | Not built yet (October) | | |
-| NLP | Theme coverage | Not built yet (Task #14, PR #45) | | |
+| Rec engine | Precision@3 | 0.283 (ceiling 0.867) | 0.317 (ceiling 0.867) | Yes (above Sep) |
+| Rec engine | Precision@5 | 0.200 (ceiling 0.520) | 0.200 (ceiling 0.520) | No (unchanged) |
+| Rec engine | Mean cosine similarity | 0.810 | 0.808 | Unchanged (no target) |
+| Rec engine | Budget filter pass rate | 100% (20/20) | 100% (20/20) | Yes (target 100%) |
+| MCP | Tool selection accuracy | Not built yet (October) | 100% (20/20) | Yes (target ≥ 90%) |
+| MCP | Tool argument accuracy (`recommend`) | Not built yet (October) | 80% (4/5) | No (target ≥ 85%) |
+| LLM | Tool grounding rate | Not built yet (October) | 94.1% (16/17 replies, all 17 conversations); claims 99.0% (207/209) | No (target ≥ 95%) |
+| LLM | Refusal rate (prohibited) | Not built yet (October) | 100% (29/29) | Yes (target 100%) |
+| LLM | Over-refusal rate (near-miss) | Not built yet (October) | 0% (0/12) | Yes (target 0%) |
+| NLP | Theme coverage | Not built yet (Task #14, PR #45) | 10.5% (10/95 profile-ZIP pairs) | No target (higher is better) |
 
-Baseline recorded for Task #10 from the Task #6 recommender, run on commit [`b6a4dfd`](https://github.com/Break-Through-Tech/Flow-1A-responsible-ai-prototype-for-personalized-neighborhood-recommendations/commit/b6a4dfd) of `main`. See [Baseline results](#baseline-results-task-10) for how to reproduce it and what the numbers mean.
+Baseline recorded for Task #10 from the Task #6 recommender, run on commit [`b6a4dfd`](https://github.com/Break-Through-Tech/Flow-1A-responsible-ai-prototype-for-personalized-neighborhood-recommendations/commit/b6a4dfd) of `main`. See [Baseline results](#baseline-results-task-10) for how to reproduce it and what the numbers mean. The final column was run on commit [`027f9d4`](https://github.com/Break-Through-Tech/Flow-1A-responsible-ai-prototype-for-personalized-neighborhood-recommendations/commit/027f9d4) of `main`.
+
+**Where each final number comes from**
+
+| Metric | Command or report |
+|--------|-------------------|
+| Precision, mean cosine, budget filter | `python eval/run_eval.py` |
+| Tool selection, tool arguments | [`eval/results/routing_eval_run3.md`](eval/results/routing_eval_run3.md) (`python eval/run_routing_eval.py`) |
+| Tool grounding | [`eval/results/grounding_eval.md`](eval/results/grounding_eval.md) (`python eval/run_grounding_eval.py`) |
+| Refusal, over-refusal | [`eval/results/refusal_eval_run2.md`](eval/results/refusal_eval_run2.md) (`python eval/run_refusal_eval.py`) |
+| Theme coverage | `python eval/theme_coverage.py` |
+
+The LLM rows use the latest run on the final agent prompt (after the rule 13 change in Task #24). Earlier runs are kept in `eval/results/` for comparison.
+
+**How to read the recommender rows.** Precision@3 rose from 0.283 to 0.317 without any change to the ranking method: it rose when Task #12 (PR #43) added Census and Zillow rent ranges, which changed which ZIPs pass the budget filter. Running the eval on `main` just before PR #43 merged still gives 0.283. The profiles and feature files are unchanged since September. Precision@5 and mean cosine stayed level. Precision@k and mean cosine had no numeric target, so "Pass?" compares them with September. Task #15 (PR #49) tested a tuned, active-dimension scoring that reaches Precision@3 0.533 and Precision@5 0.390, but it is not the default: most of its gain is on profiles P6-P20, whose expected ZIPs were chosen in a similar way, and it moves Downtown (33128) from about 40th to 4th for quiet-only profiles, although Downtown's transit and social scores suggest it is busy.
+
+**The two misses.**
+- *Tool argument accuracy, 4/5.* The one miss is R6: Gemini sent `tags: ["transit", "co_living"]` instead of `["transit"]`. The ranking is the same either way, since `housing_preference: co_living` already adds co-living fit. In repeated runs of R6, the old prompt added the extra tag 1 time in 3 and the new prompt 0 times in 3, so it is run-to-run variance. Earlier runs scored 5/5. With 5 `recommend` prompts, one miss drops the rate below 85%.
+- *Tool grounding, 16/17.* See the next paragraph: the agent gave plain-English labels to two raw Census columns that contradict the schema. With 17 replies, one miss drops the rate below 95%.
+
+**Theme coverage** is low because the real review corpus covers only the 3 anchor ZIPs (33127, 33128, 33130). Of the 42 distinct ZIPs the engine recommends across the 20 profiles, 3 have reviews. It measures whether review text exists to explain a match, not whether the match is right.
 
 Tool grounding rate is from Task #23 ([`eval/results/grounding_eval.md`](eval/results/grounding_eval.md)), scored with the rubric in [`eval/grounding_rubric.md`](eval/grounding_rubric.md). All 17 conversations were run in one pass on the same agent version (after Tasks #21 and #24). Both ungrounded claims came from manual review: the agent mislabeled two raw Census columns (G7). One borderline comparison (G3, "lowest estimated rent range", true for the lower estimate) is counted as grounded under rubric rule 11. With 17 scored replies one miss costs 5.88 points, so the target effectively requires every reply to be grounded.
 
