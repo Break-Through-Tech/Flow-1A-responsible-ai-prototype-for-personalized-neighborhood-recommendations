@@ -231,6 +231,28 @@ def cosine_similarities(user_vector: np.ndarray, area_matrix: np.ndarray) -> np.
     scores[nonzero] = dots[nonzero] / (norms[nonzero] * user_norm)  # cosine = dot / (lengths)
     return scores  # similarity for each ZIP
 
+
+# Task #15: tuned scoring. Same inputs as cosine_similarities, but it only
+# looks at the features the user selected, so unselected transit/social/quiet
+# scores can no longer push a ZIP down. Opt in with recommend(scoring="active").
+SCORING_METHODS = ("cosine", "active")
+FEATURE_WEIGHTS = {"transit": 1.0, "social": 1.0, "quiet": 1.0, "co_living_friendly": 0.5}
+
+
+def active_dimension_scores(
+    user_vector: np.ndarray,
+    area_matrix: np.ndarray,
+    vector_features: list[str],
+    weights: dict[str, float] | None = None,
+) -> np.ndarray:
+    """Weighted average of each ZIP's scores on the selected features only."""
+    table = FEATURE_WEIGHTS if weights is None else weights
+    w = user_vector * np.array([float(table.get(f, 1.0)) for f in vector_features])  # 0 on unselected features
+    if not np.any(w > 0):
+        raise ValueError("Active-dimension scoring is undefined with no scored preferences.")
+    return (area_matrix @ w) / float(w.sum())  # stays in [0, 1] because features are 0-1
+
+
 def rent_sources(row: pd.Series) -> dict:
     """Describe only the sources that contributed a usable estimate."""
     sources = {}
@@ -315,13 +337,19 @@ def recommend(
     profile: dict,
     top_k: int = DEFAULT_TOP_K,
     data_path: str | Path | None = None,
+    scoring: str = "cosine",
 ) -> dict:
     """Return up to top_k affordable ZIP matches for one user profile.
+
+    scoring="cosine" (default) is the baseline. scoring="active" ranks on the
+    selected features only (Task #15, see active_dimension_scores).
 
     Household is checked and echoed. It is not a similarity feature.
     Budget removes unaffordable ZIPs before scoring. Vector dimensions come
     from get_vector_features(); the 1/0 weights come from get_active_features().
     """
+    if scoring not in SCORING_METHODS:
+        raise ValueError(f"scoring must be one of {SCORING_METHODS}, got {scoring!r}")
     checked = validate_profile(profile, top_k)  # check the user input
     candidates = filter_by_budget(load_area_features(data_path), checked["budget_max"])  # load data, then drop expensive ZIPs
     user_vector = build_user_vector(checked["vector_features"], checked["active_features"])  # make the 1/0 user vector
@@ -346,9 +374,11 @@ def recommend(
         result["status"] = "no_areas_within_budget"  # say why we have no matches
         return result  # return early with an empty list
 
-    scores = cosine_similarities(  # score every affordable ZIP
-        user_vector, build_area_matrix(candidates, checked["vector_features"])  # compare user vector to ZIP vectors
-    )
+    area_matrix = build_area_matrix(candidates, checked["vector_features"])  # ZIP vectors in the same order
+    if scoring == "active":
+        scores = active_dimension_scores(user_vector, area_matrix, checked["vector_features"])
+    else:
+        scores = cosine_similarities(user_vector, area_matrix)  # baseline
     result["recommendations"] = rank_areas(  # sort and keep the top matches
         candidates,  # affordable ZIPs
         scores,  # their cosine scores
