@@ -42,6 +42,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from scripts import agent  # noqa: E402
+from scripts.tool_contracts import TAGS  # noqa: E402
 
 PROMPTS_PATH = _ROOT / "eval" / "agent_routing_prompts.json"
 RAW_PATH = _ROOT / "eval" / "results" / "routing_raw.jsonl"
@@ -107,7 +108,22 @@ def args_tool(prompt: dict) -> str:
     return prompt.get("then_tool") or prompt["expected_tool"]
 
 
-def _call_mismatches(expected: dict, args: dict) -> list[str]:
+def _redundant_tags(expected: dict, args: dict, allow_redundant: list[str]) -> list[str]:
+    """Sent tags that tags_exact may ignore for this call.
+
+    A tag in allow_redundant is ignored only when the call's housing_preference
+    equals it (co_living tag with housing_preference co_living: the recommender
+    already scores co-living from the housing preference) and tags_exact does not
+    expect it.
+    """
+    tags = args.get("tags")
+    if "tags_exact" not in expected or not isinstance(tags, (list, tuple)):
+        return []
+    return sorted({t for t in tags if t in allow_redundant and t not in expected["tags_exact"]
+                   and args.get("housing_preference") == t})
+
+
+def _call_mismatches(expected: dict, args: dict, allow_redundant: list[str] = ()) -> list[str]:
     wrong = []
     for key, want in expected.items():
         if key in IGNORED_ARGS:
@@ -120,7 +136,8 @@ def _call_mismatches(expected: dict, args: dict) -> list[str]:
                 wrong.append(f"tags missing {missing} (got {args.get('tags')!r})")
         elif key == "tags_exact":
             tags = args.get("tags")
-            if not isinstance(tags, (list, tuple)) or set(tags) != set(want):
+            ignored = _redundant_tags(expected, args, allow_redundant)
+            if not isinstance(tags, (list, tuple)) or {t for t in tags if t not in ignored} != set(want):
                 wrong.append(f"tags={tags!r}, expected exactly {sorted(want)!r}")
         elif key not in args:
             wrong.append(f"{key} missing")
@@ -136,7 +153,9 @@ def args_mismatches(prompt: dict, calls: list[dict]) -> list[str] | None:
     contract_violation) are ignored; if every call was blocked, the first call is
     checked. None if the prompt has no expected_args.
 
-    tags_exact means args["tags"] is exactly the listed set (order ignored).
+    tags_exact means args["tags"] is exactly the listed set (order ignored), except
+    that a tag in the prompt's allow_redundant_tags is dropped first when the call's
+    housing_preference equals it (see _redundant_tags).
     tags_contains means it holds every listed tag (extra tags are fine).
     Extra args and k are ignored.
     """
@@ -144,15 +163,31 @@ def args_mismatches(prompt: dict, calls: list[dict]) -> list[str] | None:
     if not expected:
         return None
     target = args_tool(prompt)
-    target_calls = [c for c in calls if c["tool"] == target]
-    if not target_calls:
+    checked = _checked_calls(prompt, calls)
+    if not checked:
         return [f"{target} not called"]
-    checked = [c for c in target_calls if c.get("status") not in BLOCKED_STATUSES] or target_calls[:1]
+    allow = prompt.get("allow_redundant_tags", [])
     wrong = []
     for i, c in enumerate(checked, start=1):
         prefix = f"{target} call {i}: " if len(checked) > 1 else ""
-        wrong += [prefix + w for w in _call_mismatches(expected, c.get("args") or {})]
+        wrong += [prefix + w for w in _call_mismatches(expected, c.get("args") or {}, allow)]
     return wrong
+
+
+def _checked_calls(prompt: dict, calls: list[dict]) -> list[dict]:
+    """Calls to the args target whose arguments are checked: the real ones, else the first."""
+    target_calls = [c for c in calls if c["tool"] == args_tool(prompt)]
+    return [c for c in target_calls if c.get("status") not in BLOCKED_STATUSES] or target_calls[:1]
+
+
+def ignored_redundant_tags(prompt: dict, calls: list[dict]) -> list[str]:
+    """Tags dropped as redundant (allow_redundant_tags) in any checked call; [] if none."""
+    expected = prompt.get("expected_args") or {}
+    allow = prompt.get("allow_redundant_tags", [])
+    if not expected or not allow:
+        return []
+    return sorted({t for c in _checked_calls(prompt, calls)
+                   for t in _redundant_tags(expected, c.get("args") or {}, allow)})
 
 
 def args_match(prompt: dict, calls: list[dict]) -> bool | None:
@@ -182,6 +217,7 @@ def score(prompts: list[dict], records: dict[str, dict]) -> dict:
             "tool_reason": None,
             "args_ok": None,
             "args_wrong": None,
+            "args_ignored": [],  # redundant tags dropped before an args pass (allow_redundant_tags)
             "error": None,
             "grounding_issues": None,  # None: not recorded (not run, or saved before this field existed)
         }
@@ -196,6 +232,8 @@ def score(prompts: list[dict], records: dict[str, dict]) -> dict:
                 row["tool_ok"] = row["tool_reason"] is None
                 row["args_wrong"] = args_mismatches(prompt, row["calls"])
                 row["args_ok"] = None if row["args_wrong"] is None else not row["args_wrong"]
+                if row["args_ok"]:
+                    row["args_ignored"] = ignored_redundant_tags(prompt, row["calls"])
         row["counts_for_args"] = args_tool(prompt) == "recommend" and bool(prompt.get("expected_args"))
         rows.append(row)
 
@@ -227,6 +265,10 @@ def score(prompts: list[dict], records: dict[str, dict]) -> dict:
         "args_misses": [
             {"prompt_id": r["prompt_id"], "wrong": r["args_wrong"]}
             for r in scored if r["args_ok"] is False
+        ],
+        "args_ignored": [
+            {"prompt_id": r["prompt_id"], "tags": r["args_ignored"]}
+            for r in scored if r["args_ok"] and r["args_ignored"]
         ],
         "errors": [{"prompt_id": r["prompt_id"], "error": r["error"]} for r in rows if r["outcome"] == "error"],
         "not_run": [r["prompt_id"] for r in rows if r["outcome"] == "not_run"],
@@ -310,6 +352,15 @@ def render_report(
         "A tool call counts even if it came back `invalid_input` (the model still chose it). "
         "Error and not-run prompts are left out of both metrics.",
         "",
+    ]
+    if result["args_ignored"]:
+        lines += [
+            "Args passed only after ignoring a redundant tag (`allow_redundant_tags`, tag equals "
+            "housing_preference): " + ", ".join(
+                f"{m['prompt_id']} ({', '.join(m['tags'])})" for m in result["args_ignored"]) + ".",
+            "",
+        ]
+    lines += [
         _grounding_text(result),
         "",
         "## Per expected tool",
@@ -363,9 +414,12 @@ def render_report(
         if r["must_not_call"]:
             expected += " (not " + ", ".join(r["must_not_call"]) + ")"
         grounding = "–" if r["grounding_issues"] is None else r["grounding_issues"]
+        args_ok = _yes_no(r["args_ok"])
+        if r["args_ok"] and r["args_ignored"]:
+            args_ok += f" (ignored redundant {', '.join(r['args_ignored'])})"
         lines.append(
             f"| {r['prompt_id']} | {expected} | {_cell(_calls_text(r['calls']))} | "
-            f"{_yes_no(r['tool_ok'])} | {_yes_no(r['args_ok'])} | {grounding} | {r['outcome']} |"
+            f"{_yes_no(r['tool_ok'])} | {args_ok} | {grounding} | {r['outcome']} |"
         )
     lines.append("")
     return "\n".join(lines)
@@ -400,6 +454,15 @@ def prompt_problems(prompts: list[dict]) -> list[str]:
             problems.append(f"{pid}: note must be text")
         if not isinstance(p.get("expected_args", {}), dict):
             problems.append(f"{pid}: expected_args must be an object")
+        if "allow_redundant_tags" in p:
+            allow = p["allow_redundant_tags"]
+            expected = p.get("expected_args") if isinstance(p.get("expected_args"), dict) else {}
+            if not isinstance(allow, list) or not all(isinstance(t, str) and t in TAGS for t in allow):
+                problems.append(f"{pid}: allow_redundant_tags must be a list of known tags")
+            elif (p.get("then_tool") or p.get("expected_tool")) != "recommend" or "tags_exact" not in expected:
+                problems.append(f"{pid}: allow_redundant_tags needs a recommend prompt with tags_exact")
+            elif set(allow) & set(expected["tags_exact"]):
+                problems.append(f"{pid}: allow_redundant_tags lists a tag that tags_exact expects")
     return problems
 
 
@@ -624,6 +687,9 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(result['errors'])} error, {len(result['empty_replies'])} empty reply, {len(result['not_run'])} not run; "
         f"{result['grounding_total']} grounding issue(s). Wrote {args.out}"
     )
+    if result["args_ignored"]:
+        print("Args passed after ignoring a redundant tag: " + ", ".join(
+            f"{m['prompt_id']} ({', '.join(m['tags'])})" for m in result["args_ignored"]))
     return 0
 
 

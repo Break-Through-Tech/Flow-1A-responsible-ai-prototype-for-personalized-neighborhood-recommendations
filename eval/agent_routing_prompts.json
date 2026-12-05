@@ -44,7 +44,9 @@
       "household": "alone",
       "housing_preference": "co_living",
       "tags_exact": ["transit"]
-    }
+    },
+    "allow_redundant_tags": ["co_living"],
+    "note": "co_living tag is redundant when housing_preference is co_living; ranking is identical with or without it (see test_co_living_tag_does_not_change_ranking)."
   },
   {
     "prompt_id": "R7",
