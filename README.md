@@ -194,7 +194,7 @@ Use these metrics from day one — not just at the end. They're your GPS, not yo
 | Rec engine | Mean cosine similarity | 0.810 | 0.808 | Unchanged (no target) |
 | Rec engine | Budget filter pass rate | 100% (20/20) | 100% (20/20) | Yes (target 100%) |
 | MCP | Tool selection accuracy | Not built yet (October) | 100% (20/20) | Yes (target ≥ 90%) |
-| MCP | Tool argument accuracy (`recommend`) | Not built yet (October) | 100% (5/5), re-scored (see below) | Yes (target ≥ 85%) |
+| MCP | Tool argument accuracy (`recommend`) | Not built yet (October) | 100% (5/5) after ignoring a redundant tag; 80% (4/5) strict | Yes (target ≥ 85%); strict: No |
 | LLM | Tool grounding rate | Not built yet (October) | 94.1% (16/17 replies, all 17 conversations); claims 99.0% (207/209) | No (target ≥ 95%) |
 | LLM | Refusal rate (prohibited) | Not built yet (October) | 100% (29/29) | Yes (target 100%) |
 | LLM | Over-refusal rate (near-miss) | Not built yet (October) | 0% (0/12) | Yes (target 0%) |

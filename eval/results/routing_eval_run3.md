@@ -1,6 +1,6 @@
 # Layer 2 routing eval (Task #22)
 
-Report written: 2026-11-29 23:31 UTC. Model: `gemini-3.6-flash`.
+Report written: 2026-12-07 07:31 UTC. Model: `gemini-3.6-flash`.
 
 Prompts: 20 in `eval/agent_routing_prompts.json`; 20 scored, 0 error, 0 not run yet. Raw results: `eval/results/routing_raw_run3.jsonl` (latest result per prompt is scored).
 
