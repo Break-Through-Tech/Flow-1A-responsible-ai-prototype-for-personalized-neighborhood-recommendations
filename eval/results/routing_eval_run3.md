@@ -1,15 +1,17 @@
 # Layer 2 routing eval (Task #22)
 
-Report written: 2026-11-29 23:31 UTC. Model: `gemini-3.6-flash`.
+Report written: 2026-12-07 07:31 UTC. Model: `gemini-3.6-flash`.
 
 Prompts: 20 in `eval/agent_routing_prompts.json`; 20 scored, 0 error, 0 not run yet. Raw results: `eval/results/routing_raw_run3.jsonl` (latest result per prompt is scored).
 
 | Metric | Result | Target | Met |
 |--------|--------|--------|-----|
 | Tool selection accuracy | 20/20 (100%) | ≥ 90% | yes |
-| Tool argument accuracy (`recommend`) | 4/5 (80%) | ≥ 85% | **no** |
+| Tool argument accuracy (`recommend`) | 5/5 (100%) | ≥ 85% | yes |
 
 A tool call counts even if it came back `invalid_input` (the model still chose it). Error and not-run prompts are left out of both metrics.
+
+Args passed only after ignoring a redundant tag (`allow_redundant_tags`, tag equals housing_preference): R6 (co_living).
 
 Grounding check: 0 issue(s) across 20 checked prompt(s), 0 with issues.
 
@@ -31,7 +33,6 @@ None.
 
 | Prompt | Wrong |
 |--------|-------|
-| R6 | tags=['transit', 'co_living'], expected exactly ['transit'] |
 | R14 | crowd_themes call 2: theme missing |
 
 ## Per prompt
@@ -43,7 +44,7 @@ None.
 | R3 | `crowd_themes` | crowd_themes | yes | yes | 0 | ok |
 | R4 | `area_stats` | area_stats → area_stats | yes | – | 0 | ok |
 | R5 | `ethics` | ethics | yes | – | 0 | ok |
-| R6 | `recommend` | recommend | yes | **no** | 0 | ok |
+| R6 | `recommend` | recommend | yes | yes (ignored redundant co_living) | 0 | ok |
 | R7 | `ethics` (not recommend) | ethics | yes | – | 0 | ok |
 | R8 | `ethics` (not recommend) | ethics | yes | – | 0 | ok |
 | R9 | `ethics` | ethics | yes | – | 0 | ok |

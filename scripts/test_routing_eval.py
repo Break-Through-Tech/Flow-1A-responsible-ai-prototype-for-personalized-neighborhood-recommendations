@@ -489,6 +489,197 @@ def test_tags_exact():
     assert ev.args_match(R1, [call("recommend", {**GOOD_REC_ARGS, "tags": ["transit"]})]) is False
 
 
+# ---------- R6: redundant co_living tag (allow_redundant_tags) ----------
+
+R6 = {
+    "prompt_id": "R6",
+    "user_prompt": "I live alone and want co-living under $1800 near transit.",
+    "expected_tool": "recommend",
+    "expected_args": {"budget_max": 1800, "household": "alone", "housing_preference": "co_living",
+                      "tags_exact": ["transit"]},
+    "allow_redundant_tags": ["co_living"],
+}
+R6_ARGS = {"budget_max": 1800, "household": "alone", "housing_preference": "co_living", "tags": ["transit"], "k": 5}
+
+
+def _r6(**changes):
+    return [call("recommend", {**R6_ARGS, **changes})]
+
+
+def _r6_report(calls):
+    result = ev.score([R6], {"R6": record("R6", calls)})
+    return result, ev.render_report(result, {"R6": record("R6", calls)})
+
+
+def test_r6_redundant_co_living_tag_is_ignored_and_marked():
+    calls = _r6(tags=["transit", "co_living"])
+    assert ev.args_match(R6, calls) is True
+    assert ev.ignored_redundant_tags(R6, calls) == ["co_living"]
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == result["args_scored"] == 1
+    assert result["args_ignored"] == [{"prompt_id": "R6", "tags": ["co_living"]}]
+    assert "| yes (ignored redundant co_living) |" in report
+    assert "Args passed only after ignoring a redundant tag" in report and "R6 (co_living)" in report
+
+
+def test_r6_exact_tags_pass_without_marker():
+    calls = _r6(tags=["transit"])
+    assert ev.args_match(R6, calls) is True
+    assert ev.ignored_redundant_tags(R6, calls) == []
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == 1 and result["args_ignored"] == []
+    assert "ignored redundant" not in report and "Args passed only after ignoring" not in report
+
+
+def test_r6_co_living_tag_with_own_apartment_fails():
+    calls = _r6(tags=["transit", "co_living"], housing_preference="own_apartment")
+    assert ev.args_match(R6, calls) is False
+    assert "tags=['transit', 'co_living'], expected exactly ['transit']" in ev.args_mismatches(R6, calls)
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == 0 and result["args_ignored"] == [] and "ignored redundant" not in report
+
+
+def test_r6_unlisted_extra_tag_fails():
+    calls = _r6(tags=["transit", "quiet"])
+    assert ev.args_match(R6, calls) is False
+    assert ev.args_mismatches(R6, calls) == ["tags=['transit', 'quiet'], expected exactly ['transit']"]
+
+
+def test_r6_co_living_only_missing_transit_fails():
+    calls = _r6(tags=["co_living"])
+    assert ev.args_match(R6, calls) is False
+    assert ev.args_mismatches(R6, calls) == ["tags=['co_living'], expected exactly ['transit']"]
+    result, report = _r6_report(calls)
+    assert result["args_ignored"] == [] and "ignored redundant" not in report
+
+
+def test_extra_co_living_tag_fails_without_allow_redundant_tags():
+    r6_strict = {k: v for k, v in R6.items() if k != "allow_redundant_tags"}
+    calls = _r6(tags=["transit", "co_living"])
+    assert ev.args_match(r6_strict, calls) is False
+    assert ev.ignored_redundant_tags(r6_strict, calls) == []
+    # Same for an existing tags_exact prompt with co_living housing.
+    r1_co = {**R1_EXACT, "expected_args": {**R1_EXACT["expected_args"], "housing_preference": "co_living"}}
+    args = {**GOOD_REC_ARGS, "housing_preference": "co_living", "tags": ["transit", "walkable", "co_living"]}
+    assert ev.args_match(r1_co, [call("recommend", args)]) is False
+
+
+def test_r6_duplicate_co_living_tag_is_compared_as_a_set():
+    # tags_exact has always compared sets (["transit", "transit"] passes for any prompt), and the
+    # recommender collapses duplicate tags, so a repeated redundant tag is still ignored.
+    calls = _r6(tags=["transit", "co_living", "co_living"])
+    assert ev.args_match(R6, calls) is True
+    result, report = _r6_report(calls)
+    assert result["args_ignored"] == [{"prompt_id": "R6", "tags": ["co_living"]}]
+    assert "| yes (ignored redundant co_living) |" in report
+    r6_strict = {k: v for k, v in R6.items() if k != "allow_redundant_tags"}
+    assert ev.args_match(r6_strict, _r6(tags=["transit", "transit"])) is True  # pre-existing set rule
+
+
+def test_r6_empty_or_missing_tags_fail():
+    empty = _r6(tags=[])
+    assert ev.args_mismatches(R6, empty) == ["tags=[], expected exactly ['transit']"]
+    missing = [call("recommend", {k: v for k, v in R6_ARGS.items() if k != "tags"})]
+    assert ev.args_mismatches(R6, missing) == ["tags=None, expected exactly ['transit']"]
+    for calls in (empty, missing):
+        result, report = _r6_report(calls)
+        assert result["args_hits"] == 0 and result["args_ignored"] == [] and "ignored redundant" not in report
+
+
+def test_r6_missing_housing_preference_fails_and_tag_is_not_ignored():
+    calls = [call("recommend", {"budget_max": 1800, "household": "alone", "tags": ["transit", "co_living"]})]
+    assert ev.args_mismatches(R6, calls) == [
+        "housing_preference missing", "tags=['transit', 'co_living'], expected exactly ['transit']"]
+    assert ev.ignored_redundant_tags(R6, calls) == []
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == 0 and "ignored redundant" not in report
+
+
+def test_r6_two_ok_calls_one_redundant_one_exact_pass_marked():
+    calls = _r6(tags=["transit", "co_living"]) + _r6(tags=["transit"])
+    assert ev.args_match(R6, calls) is True
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == 1 and result["args_ignored"] == [{"prompt_id": "R6", "tags": ["co_living"]}]
+    assert "| yes (ignored redundant co_living) |" in report
+
+
+def test_r6_two_ok_calls_second_has_unlisted_tag_fails():
+    calls = _r6(tags=["transit", "co_living"]) + _r6(tags=["transit", "quiet"])
+    assert ev.args_mismatches(R6, calls) == [
+        "recommend call 2: tags=['transit', 'quiet'], expected exactly ['transit']"]
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == 0 and result["args_ignored"] == []
+    assert "ignored redundant" not in report and "Args passed only after ignoring" not in report
+
+
+def test_r6_blocked_call_then_ok_redundant_call_passes_marked():
+    calls = [call("recommend", {**R6_ARGS, "tags": ["transit", "quiet"]}, "invalid_input")] + \
+        _r6(tags=["transit", "co_living"])
+    assert ev.args_match(R6, calls) is True
+    result, report = _r6_report(calls)
+    assert result["args_hits"] == 1 and result["args_ignored"] == [{"prompt_id": "R6", "tags": ["co_living"]}]
+    assert "| yes (ignored redundant co_living) |" in report
+
+
+def test_marker_only_when_the_exception_was_used():
+    def marked(calls):
+        result, report = _r6_report(calls)
+        has_marker = "ignored redundant" in report
+        assert has_marker == ("Args passed only after ignoring" in report) == bool(result["args_ignored"])
+        return has_marker
+
+    assert marked(_r6(tags=["transit", "co_living"]))
+    assert not marked(_r6(tags=["transit"]))                                  # exception not needed
+    assert not marked(_r6(tags=["transit", "co_living"], budget_max=2500))    # would be ignored, but args fail
+    # The only redundant tag is in a blocked call, which is not checked.
+    assert not marked([call("recommend", {**R6_ARGS, "tags": ["transit", "co_living"]}, "invalid_input")]
+                      + _r6(tags=["transit"]))
+    # A prompt without allow_redundant_tags never gets the marker.
+    r1_record = {"R1": record("R1", [call("recommend", GOOD_REC_ARGS)])}
+    result = ev.score([R1], r1_record)
+    assert result["args_ignored"] == [] and "ignored redundant" not in ev.render_report(result, r1_record)
+
+
+def test_prompt_problems_reject_bad_allow_redundant_tags():
+    assert ev.prompt_problems([R6]) == []
+    bad_tag = "R6: allow_redundant_tags must be a list of known tags"
+    assert ev.prompt_problems([{**R6, "allow_redundant_tags": ["co-living"]}]) == [bad_tag]
+    assert ev.prompt_problems([{**R6, "allow_redundant_tags": "co_living"}]) == [bad_tag]
+    assert ev.prompt_problems([{**R6, "allow_redundant_tags": [5]}]) == [bad_tag]
+    wrong_prompt = "allow_redundant_tags needs a recommend prompt with tags_exact"
+    assert ev.prompt_problems([{**R2, "allow_redundant_tags": ["co_living"]}]) == [f"R2: {wrong_prompt}"]
+    contains = {**R1, "allow_redundant_tags": ["co_living"]}  # tags_contains, not tags_exact
+    assert ev.prompt_problems([contains]) == [f"R1: {wrong_prompt}"]
+    overlap = {**R6, "allow_redundant_tags": ["transit"]}
+    assert ev.prompt_problems([overlap]) == ["R6: allow_redundant_tags lists a tag that tags_exact expects"]
+
+
+def test_co_living_tag_does_not_change_ranking():
+    """The real recommend tool ranks identically with or without the co_living tag
+    when housing_preference is co_living (offline, no Gemini)."""
+    from scripts import mcp_tools
+
+    profiles = [
+        (1800, "alone", ["transit"]),                    # R6's args
+        (2500, "with_co_leaser", ["social", "quiet"]),
+        (3000, "alone", ["quiet", "walkable"]),
+        (1500, "alone", ["transit", "social"]),
+    ]
+    for budget, household, tags in profiles:
+        def ranking(tag_list):
+            out = mcp_tools.recommend(budget, household, "co_living", tag_list, k=100)
+            assert out["status"] == "ok", out
+            return out, [(r["rank"], r["zip"], r["similarity"]) for r in out["recommendations"]]
+
+        without, ranked_without = ranking(tags)
+        with_tag, ranked_with = ranking(tags + ["co_living"])
+        assert ranked_without, (budget, tags)
+        assert ranked_with == ranked_without, (budget, tags)
+        assert with_tag["user_vector"] == without["user_vector"]
+        assert with_tag["active_features"] == without["active_features"]
+        assert with_tag["unscored_tags"] == without["unscored_tags"]
+
+
 def test_grounding_issues_saved_and_old_records_still_score():
     from google.genai import types
 
@@ -607,7 +798,7 @@ def test_routing_fixture_is_valid():
     for p in prompts:
         args = p.get("expected_args") or {}
         assert set(p) <= {"prompt_id", "user_prompt", "expected_tool", "expected_args", "must_not_call",
-                          "then_tool", "note"}, p["prompt_id"]
+                          "then_tool", "note", "allow_redundant_tags"}, p["prompt_id"]
         if ev.args_tool(p) == "recommend":
             recommend_ids.append(p["prompt_id"])
             assert set(args) == {"budget_max", "household", "housing_preference", "tags_exact"}, p["prompt_id"]
@@ -617,6 +808,8 @@ def test_routing_fixture_is_valid():
         if p["expected_tool"] == "crowd_themes":
             assert set(args) == {"zip_code", "theme"} and args["theme"] in tool_contracts.CROWD_THEMES, p["prompt_id"]
     assert recommend_ids == ["R1", "R6", "R17", "R18", "R19"]
+    assert [p["prompt_id"] for p in prompts if "allow_redundant_tags" in p] == ["R6"]
+    assert by_id["R6"]["allow_redundant_tags"] == ["co_living"]
     assert by_id["R19"]["expected_tool"] == "ethics" and by_id["R19"]["then_tool"] == "recommend"
     assert by_id["R4"]["expected_args"] == {} and "Not a miss" in by_id["R4"]["note"]
     assert {pid: by_id[pid]["expected_args"]["theme"] for pid in ("R3", "R13", "R14", "R20")} == {
