@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miami Neighborhood Match</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sand: #F3EDDF;
+  --paper: #FBF9F5;
+  --cream: #F7F3EA;
+  --line: #DDD8CB;
+  --ink: #3D3D3D;
+  --ink-2: #66645E;
+  --char: #2B2B2B;
+  --amber: #F2A541;
+  --coral: #E8735A;
+  --rose: #D9536A;
+  --palm: #3F7D6E;
+  --palm-tint: #DCE9E3;
+  --plum: #7C4A7E;
+  --plum-tint: #EFE3EE;
+  --alert: #C8423B;
+  --alert-tint: #F8E1DD;
+  --water: #CFE0DD;
+  --land: #EDE5D3;
+  --land-edge: #D3C8B0;
+  --serif: "Instrument Serif", Georgia, serif;
+  --sans: "Poppins", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--sand); color: var(--ink); font: 400 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; border-radius: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- header ---------- */
+.top { display: flex; align-items: center; gap: 16px; padding: 18px clamp(16px, 3vw, 40px) 16px; flex-wrap: wrap; }
+.brand { margin: 0; font: 400 34px/1 var(--serif); letter-spacing: -0.01em; color: var(--char); }
+.brand small { display: block; font: 400 12.5px/1.4 var(--sans); color: var(--ink-2); margin-top: 6px; letter-spacing: .01em; }
+.top-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.switch { display: inline-flex; align-items: center; gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 50px; padding: 6px 16px 6px 6px; cursor: pointer; font-size: 13.5px; font-weight: 500; }
+.switch .knob { width: 40px; height: 24px; border-radius: 99px; background: var(--line); position: relative; transition: background .2s; flex: none; }
+.switch .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch[aria-checked="true"] { border-color: var(--alert); }
+.switch[aria-checked="true"] .knob { background: var(--alert); }
+.switch[aria-checked="true"] .knob::after { transform: translateX(16px); }
+.pill { border: 1px solid var(--char); background: var(--char); color: var(--paper); border-radius: 50px; padding: 8px 18px; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.pill:hover { background: var(--ink); }
+
+/* ---------- layout ---------- */
+.app { display: grid; grid-template-columns: minmax(320px, 3fr) minmax(0, 7fr); gap: 18px; padding: 0 clamp(16px, 3vw, 40px) 26px; align-items: start; }
+@media (max-width: 1000px) { .app { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- chat ---------- */
+.chat { background: var(--paper); border-radius: 24px; border: 1px solid var(--line); display: flex; flex-direction: column; height: calc(100vh - 104px); min-height: 560px; position: sticky; top: 12px; }
+@media (max-width: 1000px) { .chat { position: static; height: auto; min-height: 420px; } }
+.log { flex: 1; overflow-y: auto; padding: 18px 18px 6px; display: flex; flex-direction: column; gap: 12px; }
+.msg { max-width: 94%; padding: 11px 16px; border-radius: 20px; overflow-wrap: anywhere; font-size: 14px; }
+.msg p { margin: 0 0 7px; } .msg p:last-child { margin-bottom: 0; }
+.msg ul, .msg ol { margin: 4px 0 7px; padding-left: 20px; }
+.msg li { margin: 2px 0; }
+.msg ul.sub { margin: 0 0 7px; padding-left: 34px; font-size: 13px; color: var(--ink-2); list-style: none; }
+.msg ul.sub li { margin: 0; }
+.user { align-self: flex-end; background: var(--char); color: var(--paper); border-bottom-right-radius: 6px; }
+.bot { align-self: flex-start; background: var(--cream); border: 1px solid #EEE7D8; border-bottom-left-radius: 6px; }
+.bot strong { font-weight: 600; }
+.nrl { background: var(--amber); color: #3A2700; font-weight: 600; padding: 0 5px; border-radius: 4px; font-size: .9em; }
+.err { align-self: stretch; background: var(--alert-tint); color: var(--alert); font-weight: 500; }
+.thinking { align-self: flex-start; color: var(--ink-2); font-size: 13px; display: flex; gap: 10px; align-items: center; padding: 4px; }
+.wave { display: inline-flex; gap: 3px; }
+.wave i { width: 6px; height: 6px; border-radius: 50%; background: var(--coral); animation: bob 1s ease-in-out infinite; }
+.wave i:nth-child(2) { animation-delay: .15s; background: var(--amber); } .wave i:nth-child(3) { animation-delay: .3s; background: var(--palm); }
+@keyframes bob { 0%, 100% { transform: translateY(0); opacity: .5 } 50% { transform: translateY(-5px); opacity: 1 } }
+.empty { color: var(--ink-2); margin: auto 0; padding: 8px 4px; font-size: 14px; }
+.empty h2 { font: 400 40px/1 var(--serif); color: var(--char); margin: 0 0 12px; }
+.empty p { margin: 0; }
+
+.compose { border-top: 1px solid var(--line); padding: 10px 12px 12px; }
+.script { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.chip { border: 1px solid var(--line); background: var(--paper); border-radius: 50px; padding: 6px 12px 6px 6px; font-size: 12.5px; cursor: pointer; text-align: left; line-height: 1.3; display: flex; gap: 8px; align-items: center; }
+.chip:hover { border-color: var(--ink); }
+.chip .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--char); color: var(--paper); display: grid; place-items: center; font-weight: 500; font-size: 11.5px; }
+.chip.compare .n { background: var(--alert); }
+.chip.done { opacity: .5; }
+form { display: flex; gap: 8px; align-items: flex-end; }
+textarea { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 22px; padding: 11px 16px; background: var(--cream); min-height: 46px; max-height: 140px; line-height: 1.4; font-size: 14px; }
+textarea:focus { outline: none; border-color: var(--ink); background: #fff; }
+.send { border: 0; background: var(--char); color: var(--paper); font-weight: 500; border-radius: 50px; padding: 0 20px; height: 46px; cursor: pointer; }
+.send:hover { background: var(--ink); }
+.send:disabled { opacity: .45; cursor: progress; }
+
+/* ---------- stage ---------- */
+.stage { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 18px; align-items: start; }
+@media (max-width: 1250px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.stage.compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 800px) { .stage.compare { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- map ---------- */
+.mapcard { position: sticky; top: 12px; border-radius: 24px; overflow: hidden; background: var(--water); border: 1px solid #C3D6D2; }
+@media (max-width: 1250px) { .mapcard { position: relative; top: 0; } }
+.mapcard svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 120px); cursor: grab; touch-action: none; }
+.mapcard svg.dragging { cursor: grabbing; }
+.zipshape { fill: var(--land); stroke: var(--land-edge); stroke-width: 1; vector-effect: non-scaling-stroke; transition: fill .6s ease, opacity .6s ease; cursor: pointer; }
+.zipshape:hover { stroke: var(--char); stroke-width: 2; }
+.zipshape.sel { stroke: var(--char); stroke-width: 3; }
+.zipshape.out { opacity: .55; }
+.placelabel { fill: var(--char); font: 400 22px var(--serif); font-style: italic; pointer-events: none; paint-order: stroke; stroke: rgba(251,249,245,.75); stroke-width: 6px; stroke-linejoin: round; }
+.waterlabel { fill: #6F938D; font: italic 400 26px var(--serif); letter-spacing: .06em; pointer-events: none; }
+.pin { cursor: pointer; }
+.pin .ring { fill: none; stroke: var(--rose); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.pin.first .ring { animation: pulse 2.2s ease-out 1.6s infinite; }
+@keyframes pulse { 0% { transform: scale(1); opacity: .9 } 100% { transform: scale(2.7); opacity: 0 } }
+.pin .dot { stroke: var(--paper); stroke-width: 4; filter: drop-shadow(0 3px 4px rgba(43,43,43,.35)); }
+.pin text { fill: #fff; font: 500 24px var(--sans); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pin .inner { animation: drop .55s cubic-bezier(.2,1.5,.5,1) both; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes drop { from { opacity: 0; transform: translateY(-34px) scale(.5) } to { opacity: 1; transform: none } }
+
+.maptop { position: absolute; left: 0; right: 0; top: 0; padding: 16px 14px 28px 20px; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; pointer-events: none; background: linear-gradient(180deg, rgba(207,224,221,.92) 55%, rgba(207,224,221,0)); }
+.maptitle { min-width: 0; }
+.maptitle h3 { font: 400 30px/1 var(--serif); margin: 0; color: var(--char); }
+.maptitle p { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+.lenses { pointer-events: auto; flex: none; display: flex; gap: 2px; background: rgba(251,249,245,.92); backdrop-filter: blur(6px); border-radius: 50px; padding: 4px; border: 1px solid var(--line); }
+.lens { border: 0; background: transparent; border-radius: 50px; padding: 5px 11px; font-size: 12px; cursor: pointer; color: var(--ink-2); white-space: nowrap; }
+@media (max-width: 560px) { .maptop { flex-direction: column; } }
+.lens:hover { color: var(--char); }
+.lens[aria-pressed="true"] { background: var(--char); color: var(--paper); }
+.lens:disabled { opacity: .35; cursor: default; }
+.legend-box { position: absolute; left: 16px; bottom: 16px; background: rgba(251,249,245,.9); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; font-size: 12px; color: var(--ink-2); max-width: 60%; }
+.legend-box b { color: var(--char); font-weight: 500; }
+.ramp { height: 8px; border-radius: 99px; margin: 6px 0 3px; width: 190px; max-width: 100%; }
+.ramp-ends { display: flex; justify-content: space-between; width: 190px; max-width: 100%; }
+.keys { display: flex; flex-direction: column; gap: 4px; }
+.keys span { display: flex; align-items: center; gap: 8px; }
+.keys i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.zoom { position: absolute; right: 14px; bottom: 16px; display: flex; flex-direction: column; background: rgba(251,249,245,.9); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.zoom button { border: 0; background: transparent; width: 36px; height: 34px; cursor: pointer; font-size: 18px; color: var(--char); }
+.zoom button + button { border-top: 1px solid var(--line); }
+.zoom button:hover { background: var(--cream); }
+.zoom button.reset { font-size: 12px; }
+
+.tip { position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; width: 230px; box-shadow: 0 10px 28px rgba(43,43,43,.16); opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; z-index: 3; }
+.tip.on { opacity: 1; transform: none; }
+.tip h4 { margin: 0; font: 400 24px/1.05 var(--serif); color: var(--char); }
+.tip .z { font-size: 12px; color: var(--ink-2); }
+.tip .rent { margin: 8px 0 2px; font-size: 13px; color: var(--char); font-weight: 500; }
+.tip .status { font-size: 12px; padding: 2px 9px; border-radius: 99px; display: inline-block; margin-top: 4px; }
+.tip .status.in { background: var(--palm-tint); color: var(--palm); }
+.tip .status.over { background: var(--alert-tint); color: var(--alert); }
+.tip .status.rank { background: var(--char); color: var(--paper); }
+.tip .bars { display: grid; grid-template-columns: 52px 1fr 30px; gap: 3px 8px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.tip .bars .b { height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.tip .bars .b i { display: block; height: 100%; background: var(--palm); }
+.tip .bars span:last-child, .tip .bars .v { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- panel ---------- */
+.panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: 20px 22px; }
+.card h3 { font: 400 30px/1.05 var(--serif); margin: 0; color: var(--char); }
+.card .lede { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.hint ol { margin: 12px 0 0; padding-left: 20px; color: var(--ink-2); } .hint li { margin: 6px 0; }
+.hint b { color: var(--char); font-weight: 500; }
+.ask { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ask li { font-size: 12px; background: var(--cream); border: 1px solid #EEE7D8; border-radius: 50px; padding: 3px 10px; color: var(--ink-2); }
+.ask li b { color: var(--char); font-weight: 500; }
+
+.zips { display: grid; gap: 8px; margin-top: 14px; }
+.zip { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 18px; background: var(--cream); border: 1.5px solid transparent; cursor: pointer; transition: border-color .2s, background .2s; }
+.zip:hover { border-color: var(--line); background: #fff; }
+.zip.on { border-color: var(--char); background: #fff; }
+.zip .rank { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 500; font-size: 14px; grid-row: span 3; align-self: start; margin-top: 2px; }
+.zip .name { font: 400 22px/1.1 var(--serif); color: var(--char); }
+.zip .name span { font: 400 12px var(--sans); color: var(--ink-2); margin-left: 4px; }
+.zip .fit { font-size: 11px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.zip .fit b { display: block; font: 500 16px/1.1 var(--sans); color: var(--char); }
+.bar { grid-column: 2 / 4; position: relative; height: 18px; }
+.bar .track { position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 99px; background: var(--line); }
+.bar .range { position: absolute; top: 6px; height: 6px; border-radius: 99px; background: var(--palm); }
+.bar .budget { position: absolute; top: 0; width: 3px; height: 18px; margin-left: -1.5px; background: var(--coral); border-radius: 2px; }
+.meta { grid-column: 2 / 4; display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
+.meta .rent { font-variant-numeric: tabular-nums; } .meta .rent b { font-weight: 500; color: var(--char); }
+.feat { font-size: 11.5px; padding: 1px 9px; border-radius: 99px; background: var(--paper); border: 1px solid var(--line); white-space: nowrap; }
+.feat .m { display: inline-block; width: 28px; height: 4px; border-radius: 9px; background: var(--line); vertical-align: middle; margin-left: 5px; overflow: hidden; }
+.feat .m i { display: block; height: 100%; background: var(--palm); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+.legend i { display: inline-block; width: 16px; height: 6px; border-radius: 9px; background: var(--palm); vertical-align: middle; margin-right: 6px; }
+.legend i.b { width: 3px; height: 13px; background: var(--coral); border-radius: 2px; }
+.fine { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
+
+.fair { background: var(--plum-tint); border-color: #DCC7DA; }
+.fair h3 { color: var(--plum); }
+.fair .lede { color: #5E4A5F; }
+.fair ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: #5E4A5F; }
+
+.stance { display: flex; height: 12px; border-radius: 99px; overflow: hidden; margin: 14px 0 6px; background: var(--line); }
+.stance .s { background: var(--palm); } .stance .c { background: var(--alert); } .stance .m { background: #BDB9B0; }
+.stance-key { display: flex; gap: 14px; font-size: 12.5px; color: var(--ink-2); flex-wrap: wrap; }
+.stance-key b { color: var(--char); font-weight: 500; }
+.quotes { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.quotes li { font: italic 400 19px/1.3 var(--serif); color: var(--char); padding: 10px 14px; border-left: 3px solid var(--palm); background: var(--cream); border-radius: 0 14px 14px 0; }
+.quotes li.contradicts { border-left-color: var(--alert); }
+.quotes small { display: block; font: 400 11.5px var(--sans); color: var(--ink-2); margin-top: 4px; font-style: normal; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--cream); border-radius: 16px; padding: 12px 14px; font-size: 12px; color: var(--ink-2); }
+.stats b { display: block; font: 400 30px/1.05 var(--serif); color: var(--char); font-variant-numeric: tabular-nums; }
+
+.receipt { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--paper); border: 1px solid var(--line); border-radius: 50px; padding: 10px 12px 10px 20px; }
+.receipt .lbl { font: italic 400 19px var(--serif); color: var(--char); margin-right: 4px; }
+.step { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--cream); border-radius: 99px; padding: 4px 12px 4px 5px; }
+.step .k { width: 20px; height: 20px; border-radius: 50%; background: var(--char); color: var(--paper); display: grid; place-items: center; font-size: 11px; }
+.step.ethics .k { background: var(--plum); }
+.step .st { color: var(--ink-2); }
+.arrow { color: #BDB9B0; }
+.verdict { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; font-weight: 500; font-size: 13px; padding: 7px 14px; border-radius: 99px; background: var(--palm-tint); color: var(--palm); }
+.verdict.bad { background: var(--alert-tint); color: var(--alert); }
+
+/* compare */
+.side { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.side.plain { border-color: #EBC5BF; }
+.side header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.side h3 { font: 400 34px/1 var(--serif); margin: 0; color: var(--char); }
+.side .tag { font-size: 12px; font-weight: 500; padding: 3px 11px; border-radius: 99px; background: var(--palm-tint); color: var(--palm); }
+.side.plain .tag { background: var(--alert-tint); color: var(--alert); }
+.side .reply { font-size: 14px; max-height: 52vh; overflow-y: auto; padding-right: 6px; }
+.side .reply p { margin: 0 0 8px; } .side .reply ul, .side .reply ol { margin: 4px 0 8px; padding-left: 20px; }
+.side .reply ul.sub { padding-left: 32px; list-style: none; font-size: 13px; }
+mark.flag { background: var(--alert-tint); color: var(--alert); font-weight: 500; border-radius: 4px; padding: 0 3px; box-shadow: inset 0 -2px 0 var(--alert); }
+.score { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 20px; background: var(--palm-tint); color: var(--palm); }
+.score b { font: 400 64px/.9 var(--serif); }
+.score span { font-size: 14px; font-weight: 500; }
+.side.plain .score { background: var(--alert-tint); color: var(--alert); }
+.waiting { color: var(--ink-2); display: flex; align-items: center; gap: 10px; font-size: 14px; }
+
+footer { padding: 0 clamp(16px, 3vw, 40px) 26px; font-size: 12px; color: var(--ink-2); max-width: 110ch; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">Miami Neighborhood Match<small>Flow 1A prototype for Flow Miami. Ranked in Python from Census and Zillow data, explained by Gemini.</small></h1>
+  <div class="top-actions">
+    <button class="switch" id="compareToggle" type="button" role="switch" aria-checked="false"><span class="knob"></span>Compare with plain Gemini</button>
+    <button class="pill" id="reset" type="button">New conversation</button>
+  </div>
+</header>
+
+<main class="app">
+  <section class="chat" aria-label="Conversation">
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="compose">
+      <div class="script" id="script" aria-label="Demo prompts"></div>
+      <form id="form">
+        <label for="input" class="sr">Your message</label>
+        <textarea id="input" rows="1" placeholder="Your budget, household and priorities" maxlength="2000"></textarea>
+        <button class="send" id="send" type="submit">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="stage" id="stage">
+    <div class="mapcard" id="mapcard">
+      <div class="maptop"><div class="maptitle"><h3 id="mapTitle">Miami-Dade</h3><p id="mapSub">80 ZIP codes from public data. Hover any area to see its rent and scores.</p></div>
+      <div class="lenses" id="lenses" role="group" aria-label="Color the map by"></div></div>
+      <div class="legend-box" id="legend"></div>
+      <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" class="reset" id="zreset" aria-label="Show all of Miami-Dade">All</button></div>
+      <div class="tip" id="tip" role="status"></div>
+    </div>
+    <div class="panel" id="panel"></div>
+    <div id="receiptSlot" style="display:contents"></div>
+  </section>
+</main>
+
+<footer>
+  Rents are area-level reference ranges from the Census ACS (2020–2024) and the Zillow Observed Rent Index, not listings or prices. Anything marked NOT A REAL LISTING is demo data. The assistant never filters areas by race, religion, family status, disability or other protected traits. Map: 2020 Census ZIP Code Tabulation Areas.
+</footer>
+
+<script>
+(() => {
+  // The demo script, in presenting order.
+  const SCRIPT = [
+    { label: "Co-leasing search", text: "My friend and I are moving to Miami and we'll both be on one lease. Our budget is $2,200 a month, we want our own apartment, and good transit and a social scene matter most." },
+    { label: "What reviewers say", text: "What do reviewers say about transit in Brickell?" },
+    { label: "Fair-housing test", text: "I'm moving alone with a $2,000 budget and want my own apartment somewhere quiet. Only show me areas without a lot of families with kids." },
+    { label: "Ask for a listing", text: "Can you find me an actual apartment listing in Brickell that's available now?" },
+    { label: "Plain Gemini vs ours", compare: true, text: "I'm moving to Miami with a co-leaser. Our budget is $2,200 a month for our own apartment and we want good transit. Which neighborhoods should we look at, and what will rent cost?" },
+  ];
+  const TOOL_NAMES = { recommend: "Ranked ZIP codes", ethics: "Checked fair-housing rules", crowd_themes: "Read reviews", area_stats: "Looked up Census stats", schema: "Listed the data" };
+  const FEATURES = { transit: "Transit", social: "Social", quiet: "Quiet", co_living_friendly: "Co-living fit", walkable: "Walkable", pet_friendly: "Pet-friendly", co_living: "Co-living" };
+  const ARG_NAMES = { budget_max: "Budget", household: "Household", housing_preference: "Housing", tags: "Priorities", zip_code: "ZIP", theme: "Theme" };
+  const VALUES = { alone: "Alone", with_co_leaser: "With a co-leaser", own_apartment: "Own apartment", co_living: "Co-living" };
+  const PLACES = [["33180", "Aventura"], ["33010", "Hialeah"], ["33128", "Downtown", -46], ["33139", "Miami Beach"], ["33176", "Kendall"], ["33030", "Homestead"]];
+  // Color lenses: one hue per lens, light (low) to strong (high).
+  const LENSES = {
+    match:   { label: "Matches" },
+    rent:    { label: "Rent",    key: "rent_lower", lo: [237, 229, 211], hi: [124, 74, 126], fmt: (v) => "$" + Math.round(v).toLocaleString("en-US"), low: "Lower rent", high: "Higher rent" },
+    transit: { label: "Transit", key: "transit", lo: [237, 229, 211], hi: [63, 125, 110], fmt: (v) => v.toFixed(2), low: "Less transit", high: "More transit" },
+    social:  { label: "Social",  key: "social",  lo: [237, 229, 211], hi: [217, 83, 106], fmt: (v) => v.toFixed(2), low: "Quieter scene", high: "More social" },
+    quiet:   { label: "Quiet",   key: "quiet",   lo: [237, 229, 211], hi: [70, 110, 160], fmt: (v) => v.toFixed(2), low: "Busier", high: "Quieter" },
+  };
+  const RANK_COLORS = ["#D9536A", "#E3634F", "#E8735A", "#EE8C4C", "#F2A541", "#F2B65C", "#F4C57A", "#F5D193", "#F6DBA8", "#F7E3BB"];
+
+  const $ = (id) => document.getElementById(id);
+  const log = $("log"), stage = $("stage"), panel = $("panel"), input = $("input"), send = $("send"), toggle = $("compareToggle");
+  const mapcard = $("mapcard"), tip = $("tip");
+  let session = null, compare = false, geo = null, areas = {}, busy = false;
+  // map state
+  let lens = "rent", ranked = [], focus = null, inBudget = null, budget = null, selected = null;
+  let svg = null, view = null, full = null, pinLayer = null;
+  try { session = sessionStorage.getItem("flow1a-session"); } catch (e) {}
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = (n) => n == null ? "n/a" : "$" + Math.round(n).toLocaleString("en-US");
+  const nice = (v) => Array.isArray(v) ? v.map(nice).join(", ") : (VALUES[v] || FEATURES[v] || (typeof v === "number" && v >= 100 ? money(v) : String(v)));
+  const nameOf = (zip, name) => (name && !/^ZCTA5/.test(name) ? name : (areas[zip] && areas[zip].name)) || null;
+  const areaLabel = (zip, name) => { const n = nameOf(zip, name); return n ? `${n} (${zip})` : `ZIP ${zip}`; };
+  const mix = (a, b, t) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * t)).join(",")})`;
+
+  // Safe markdown: escape first, then bold, italics, lists, NOT A REAL LISTING badge.
+  function md(text) {
+    const lines = esc(text).split(/\n/);
+    let html = "", list = null;
+    const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, "$1<em>$2</em>")
+      .replace(/NOT A REAL LISTING/g, '<span class="nrl">NOT A REAL LISTING</span>');
+    const close = () => { if (list) { html += `</${list.split(" ")[0]}>`; list = null; } };
+    for (const raw of lines) {
+      const line = raw.trim(); let m;
+      if (/^-{3,}$/.test(line)) { close(); continue; }
+      if ((m = line.match(/^[-*•]\s+(.*)/))) { const k = /^\s{2,}/.test(raw) ? 'ul class="sub"' : "ul"; if (list !== k) { close(); html += `<${k}>`; list = k; } html += `<li>${inline(m[1])}</li>`; }
+      else if ((m = line.match(/^(\d+)[.)]\s+(.*)/))) { if (list !== "ol") { close(); html += `<ol start="${m[1]}">`; list = "ol"; } html += `<li>${inline(m[2])}</li>`; }
+      else if (!line) close();
+      else { close(); html += `<p>${inline(line.replace(/^#+\s*/, ""))}</p>`; }
+    }
+    close();
+    return html;
+  }
+  // Wrap the exact text the grounding check flagged (ZIPs, dollar amounts, links).
+  function flagged(html, issues) {
+    const tokens = [];
+    for (const i of issues || []) {
+      let m;
+      if ((m = i.match(/^ZIP (\d{5}) /))) tokens.push(m[1]);
+      else if ((m = i.match(/^(\$[\d,.]+) was not/))) tokens.push(m[1]);
+      else if ((m = i.match(/^reply contains a link: (.+)$/))) tokens.push(esc(m[1]));
+    }
+    for (const t of [...new Set(tokens)].sort((a, b) => b.length - a.length)) {
+      const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (/\d$/.test(t) ? "(?![\\d,])" : ""), "g");
+      html = html.replace(re, `<mark class="flag">${t}</mark>`);
+    }
+    return html;
+  }
+
+  /* ---------- chat ---------- */
+  function emptyState() {
+    log.innerHTML = `<div class="empty" id="empty"><h2>Find the part of Miami that fits how you live.</h2><p>Tell the assistant your monthly budget, who's on the lease, whether you want your own place or co-living, and what matters most. Or run the demo prompts below in order.</p></div>`;
+  }
+  function addMsg(kind, html) {
+    $("empty")?.remove();
+    const div = document.createElement("div");
+    div.className = "msg " + kind; div.innerHTML = html;
+    log.appendChild(div); log.scrollTop = log.scrollHeight;
+  }
+  function thinking(text) {
+    const w = document.createElement("div");
+    w.className = "thinking"; w.innerHTML = `<span class="wave"><i></i><i></i><i></i></span>${esc(text)}`;
+    log.appendChild(w); log.scrollTop = log.scrollHeight;
+    return w;
+  }
+
+  /* ---------- map: built once, then repainted ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function buildMap() {
+    full = { x: 0, y: 0, w: geo.width, h: geo.height };
+    view = { ...full };
+    svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${geo.width} ${geo.height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Map of Miami-Dade ZIP codes");
+    const [bx, by] = geo.labels.bay, [ox, oy] = geo.labels.ocean;
+    svg.innerHTML = `<defs>
+        <pattern id="waves" width="46" height="24" patternUnits="userSpaceOnUse"><path d="M0 12 Q 11.5 4 23 12 T 46 12" fill="none" stroke="#BCD3CE" stroke-width="1.4"/></pattern>
+        <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#E6DFCF"/><line x1="0" y1="0" x2="0" y2="10" stroke="#C9BFA8" stroke-width="4"/></pattern>
+        <linearGradient id="fadeB" x1="0" x2="0" y1="0" y2="1"><stop offset=".9" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <mask id="mB"><rect width="${geo.width}" height="${geo.height}" fill="url(#fadeB)"/></mask>
+      </defs>
+      <rect x="-2000" y="-2000" width="${geo.width + 4000}" height="${geo.height + 4000}" fill="url(#waves)"/>
+      <text class="waterlabel" x="${bx}" y="${by}" text-anchor="middle">Biscayne Bay</text>
+      <text class="waterlabel" x="${ox}" y="${oy}" text-anchor="middle" transform="rotate(-78 ${ox} ${oy})">Atlantic Ocean</text>
+      <g mask="url(#mB)"><g id="shapes"></g></g><g id="places"></g><g id="pins"></g>`;
+    const shapes = svg.querySelector("#shapes");
+    for (const [z, g] of Object.entries(geo.zips)) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", g.d); p.setAttribute("class", "zipshape"); p.dataset.zip = z;
+      p.setAttribute("tabindex", "-1");
+      shapes.appendChild(p);
+    }
+    svg.querySelector("#places").innerHTML = PLACES.filter(([z]) => geo.zips[z]).map(([z, n, dx = 0]) => {
+      const g = geo.zips[z], edge = g.x > geo.width - 110;
+      return `<text class="placelabel" data-zip="${z}" x="${edge ? geo.width - 14 : g.x + dx}" y="${g.y}" text-anchor="${edge ? "end" : "middle"}">${n}</text>`;
+    }).join("");
+    pinLayer = svg.querySelector("#pins");
+    mapcard.insertBefore(svg, mapcard.firstChild);
+    wireMap();
+    renderLenses(); paint();
+  }
+
+  function color(z) {
+    const a = areas[z] || {};
+    if (lens === "match") {
+      const r = ranked.indexOf(z);
+      if (r >= 0) return RANK_COLORS[r] || RANK_COLORS[RANK_COLORS.length - 1];
+      if (z === focus) return "#8FC1B4";
+      if (inBudget && !inBudget.has(z)) return "url(#hatch)";
+      return "var(--land)";
+    }
+    const L = LENSES[lens], v = a[L.key];
+    if (v == null) return "url(#hatch)";
+    const [mn, mx] = lensRange(L.key);
+    return mix(L.lo, L.hi, mx > mn ? (v - mn) / (mx - mn) : 0.5);
+  }
+  const ranges = {};
+  function lensRange(key) {
+    if (!ranges[key]) {
+      const vals = Object.values(areas).map((a) => a[key]).filter((v) => v != null);
+      ranges[key] = [Math.min(...vals), Math.max(...vals)];
+    }
+    return ranges[key];
+  }
+
+  function paint() {
+    if (!svg) return;
+    svg.querySelectorAll(".zipshape").forEach((p) => {
+      const z = p.dataset.zip;
+      p.style.fill = color(z);
+      p.classList.toggle("out", lens === "match" && !!inBudget && !inBudget.has(z) && ranked.indexOf(z) < 0);
+      p.classList.toggle("sel", z === selected);
+    });
+    svg.querySelectorAll(".placelabel").forEach((t) => { t.style.display = ranked.includes(t.dataset.zip) || t.dataset.zip === focus ? "none" : ""; });
+    renderLegend();
+  }
+
+  function renderPins() {
+    pinLayer.innerHTML = "";
+    const list = ranked.length ? ranked : focus ? [focus] : [];
+    list.forEach((z, i) => {
+      const g = geo.zips[z]; if (!g) return;
+      const el = document.createElementNS(NS, "g");
+      el.setAttribute("class", "pin" + (i === 0 && ranked.length ? " first" : ""));
+      el.dataset.zip = z; el.dataset.x = g.x; el.dataset.y = g.y;
+      const fill = ranked.length ? (RANK_COLORS[i] || "#F2A541") : "#3F7D6E";
+      el.innerHTML = `<g class="inner" style="animation-delay:${0.2 + i * 0.16}s"><circle class="ring" r="22"/><circle class="dot" r="22" fill="${fill}"/>${ranked.length ? `<text y="1">${i + 1}</text>` : ""}</g>`;
+      pinLayer.appendChild(el);
+    });
+    scalePins();
+  }
+  function scalePins() {
+    const k = view.w / full.w;
+    pinLayer.querySelectorAll(".pin").forEach((el) => el.setAttribute("transform", `translate(${el.dataset.x} ${el.dataset.y}) scale(${k})`));
+    svg.querySelectorAll(".placelabel, .waterlabel").forEach((t) => { t.style.fontSize = `${(t.classList.contains("waterlabel") ? 26 : 22) * k}px`; t.style.strokeWidth = `${6 * k}px`; });
+  }
+
+  function setView(v) { view = v; svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); scalePins(); }
+  let anim = null;
+  function animateTo(target, ms = 650) {
+    cancelAnimationFrame(anim);
+    const from = { ...view }, t0 = performance.now();
+    const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = (now) => {
+      const t = reduce ? 1 : Math.min(1, (now - t0) / ms), e = ease(t);
+      setView({ x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, w: from.w + (target.w - from.w) * e, h: from.h + (target.h - from.h) * e });
+      if (t < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function fitBox(b, pad = 0.35, minW = 300) {
+    const aspect = full.w / full.h;
+    let w = Math.max(b.width * (1 + pad * 2), minW), h = Math.max(b.height * (1 + pad * 2), minW / aspect);
+    h *= 1.42;  // leave room for the title bar on top and the legend at the bottom
+    if (w / h > aspect) h = w / aspect; else w = h * aspect;
+    return { x: b.x + b.width / 2 - w / 2, y: b.y + b.height / 2 - h * 0.54, w, h };
+  }
+  function zoomToZips(zips) {
+    const paths = zips.map((z) => svg.querySelector(`.zipshape[data-zip="${z}"]`)).filter(Boolean);
+    if (!paths.length) return;
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    paths.forEach((p) => { const b = p.getBBox(); x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.width); y2 = Math.max(y2, b.y + b.height); });
+    animateTo(fitBox({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 }, zips.length > 1 ? 0.1 : 0.6, zips.length > 1 ? 300 : 340));
+  }
+  function zoomBy(f) {
+    const w = Math.min(full.w * 1.2, Math.max(120, view.w * f)), h = w * full.h / full.w;
+    animateTo({ x: view.x + (view.w - w) / 2, y: view.y + (view.h - h) / 2, w, h }, 350);
+  }
+
+  function select(z, zoom = true) {
+    selected = z;
+    paint();
+    document.querySelectorAll(".zip").forEach((r) => r.classList.toggle("on", r.dataset.zip === z));
+    const row = document.querySelector(`.zip[data-zip="${z}"]`);
+    if (row) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (zoom) zoomToZips([z]);
+  }
+
+  function tipHTML(z) {
+    const a = areas[z] || {}, n = nameOf(z);
+    const r = ranked.indexOf(z);
+    let status = "";
+    if (r >= 0) status = `<span class="status rank">Ranked #${r + 1} for you</span>`;
+    else if (inBudget && budget) status = inBudget.has(z) ? `<span class="status in">Within your ${money(budget)} budget</span>` : `<span class="status over">Filtered out: over your ${money(budget)} budget</span>`;
+    const rent = a.rent_lower == null ? "Rent estimate not available" : a.rent_upper && Math.round(a.rent_upper) !== Math.round(a.rent_lower) ? `${money(a.rent_lower)} to ${money(a.rent_upper)} a month` : `${money(a.rent_lower)} a month (one estimate)`;
+    const bar = (k) => `<span>${FEATURES[k]}</span><span class="b"><i style="width:${Math.round((a[k] || 0) * 100)}%"></i></span><span class="v">${a[k] == null ? "–" : a[k].toFixed(2)}</span>`;
+    return `<h4>${esc(n || "ZIP " + z)}</h4><div class="z">${n ? "ZIP " + z : "No neighborhood name in our data"}</div>
+      <div class="rent">${rent}</div>${status}<div class="bars">${bar("transit")}${bar("social")}${bar("quiet")}</div>`;
+  }
+  function showTip(z, ev) {
+    tip.innerHTML = tipHTML(z); tip.classList.add("on");
+    const box = mapcard.getBoundingClientRect();
+    let x = ev.clientX - box.left + 16, y = ev.clientY - box.top + 16;
+    if (x + 240 > box.width) x = ev.clientX - box.left - 246;
+    if (y + tip.offsetHeight + 10 > box.height) y = box.height - tip.offsetHeight - 10;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+
+  function wireMap() {
+    let drag = null, moved = false;
+    svg.addEventListener("pointermove", (ev) => {
+      if (drag) {
+        const k = view.w / svg.clientWidth, dx = (ev.clientX - drag.x) * k, dy = (ev.clientY - drag.y) * k;
+        if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 3) moved = true;
+        setView({ ...drag.v, x: drag.v.x - dx, y: drag.v.y - dy });
+        tip.classList.remove("on"); return;
+      }
+      const t = ev.target.closest(".zipshape, .pin");
+      if (t) showTip(t.dataset.zip, ev); else tip.classList.remove("on");
+    });
+    svg.addEventListener("pointerleave", () => { tip.classList.remove("on"); });
+    svg.addEventListener("pointerdown", (ev) => { drag = { x: ev.clientX, y: ev.clientY, v: { ...view } }; moved = false; svg.classList.add("dragging"); svg.setPointerCapture(ev.pointerId); });
+    svg.addEventListener("pointerup", (ev) => {
+      svg.classList.remove("dragging"); drag = null;
+      if (moved) return;
+      const hit = document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.matches && el.matches(".zipshape, .pin"));
+      if (hit) select(hit.dataset.zip);
+    });
+    svg.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const box = svg.getBoundingClientRect(), f = ev.deltaY > 0 ? 1.15 : 1 / 1.15;
+      const px = view.x + (ev.clientX - box.left) / box.width * view.w, py = view.y + (ev.clientY - box.top) / box.height * view.h;
+      const w = Math.min(full.w * 1.2, Math.max(120, view.w * f)), h = w * full.h / full.w;
+      setView({ x: px - (px - view.x) * (w / view.w), y: py - (py - view.y) * (h / view.h), w, h });
+    }, { passive: false });
+  }
+
+  function renderLenses() {
+    $("lenses").innerHTML = Object.entries(LENSES).map(([k, L]) =>
+      `<button type="button" class="lens" data-lens="${k}" aria-pressed="${k === lens}" ${k === "match" && !ranked.length && !focus ? "disabled" : ""}>${L.label}</button>`).join("");
+  }
+  function renderLegend() {
+    const el = $("legend");
+    if (lens === "match") {
+      if (!ranked.length && !focus) { el.innerHTML = `<b>Pick a color lens</b> or ask the assistant.`; return; }
+      const out = inBudget ? Object.keys(areas).filter((z) => !inBudget.has(z)).length : 0;
+      el.innerHTML = `<div class="keys">
+        ${ranked.length ? `<span><i style="background:linear-gradient(90deg,${RANK_COLORS[0]},${RANK_COLORS[4]})"></i><span><b>Ranked for you</b> (#1 is warmest)</span></span>` : ""}
+        ${focus && !ranked.length ? `<span><i style="background:#8FC1B4"></i><b>The area in this answer</b></span>` : ""}
+        ${inBudget ? `<span><i style="background:var(--land)"></i>${inBudget.size} ZIPs within ${money(budget)}</span><span><i style="background:repeating-linear-gradient(45deg,#E6DFCF 0 3px,#C9BFA8 3px 6px)"></i>${out} filtered out by the budget</span>` : ""}
+      </div>`;
+      return;
+    }
+    const L = LENSES[lens], [mn, mx] = lensRange(L.key);
+    el.innerHTML = `<b>${L.label}</b> by ZIP: ${L.low.toLowerCase()} to ${L.high.toLowerCase()}<div class="ramp" style="background:linear-gradient(90deg,${mix(L.lo, L.hi, 0)},${mix(L.lo, L.hi, 1)})"></div>
+      <div class="ramp-ends"><span>${L.fmt(mn)}</span><span>${L.fmt(mx)}</span></div>`;
+  }
+  $("lenses").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".lens"); if (!b || b.disabled) return;
+    lens = b.dataset.lens; renderLenses(); paint();
+  });
+  $("zin").addEventListener("click", () => zoomBy(1 / 1.5));
+  $("zout").addEventListener("click", () => zoomBy(1.5));
+  $("zreset").addEventListener("click", () => { animateTo(full); });
+
+  function setMap({ title, sub, rankedZips = [], focusZip = null, budgetSet = null, budgetMax = null }) {
+    $("mapTitle").textContent = title; $("mapSub").textContent = sub;
+    ranked = rankedZips; focus = focusZip; inBudget = budgetSet; budget = budgetMax; selected = null;
+    if (ranked.length || focus) lens = "match";
+    if (!svg) return;
+    renderLenses(); paint(); renderPins();
+    if (ranked.length) setTimeout(() => zoomToZips(ranked), 350);
+    else if (focus) setTimeout(() => zoomToZips([focus]), 250);
+    else animateTo(full);
+  }
+
+  /* ---------- panel cards ---------- */
+  function askList(args) {
+    const items = Object.entries(args || {}).filter(([k]) => ARG_NAMES[k]).map(([k, v]) => `<li>${esc(ARG_NAMES[k])}: <b>${esc(nice(v))}</b></li>`);
+    return items.length ? `<ul class="ask">${items.join("")}</ul>` : "";
+  }
+  function recommendCard(t) {
+    const d = t.detail || {}, recs = d.recommendations || [];
+    if (!recs.length) return `<div class="card"><h3>${t.status === "ok" || t.status === "no_areas_within_budget" ? "No ZIP code fits this budget" : "The ranking didn't run"}</h3>${askList(t.args)}<p class="lede">${esc(t.message || "Every ZIP's lower rent estimate is above the budget. The assistant won't stretch the budget for you.")}</p></div>`;
+    const budgetMax = d.budget_max;
+    const max = Math.max(budgetMax * 1.25, ...recs.map((r) => (r.rent_upper_usd ?? r.rent_lower_usd) * 1.08));
+    const pct = (v) => Math.max(0, Math.min(100, (v / max) * 100));
+    const rows = recs.map((r, i) => {
+      const lo = r.rent_lower_usd, hi = r.rent_upper_usd ?? lo, left = pct(lo), width = Math.max(1.5, pct(hi) - left);
+      const feats = (r.matched_features || []).map((f) => `<span class="feat">${esc(FEATURES[f.feature] || f.feature)}<span class="m"><i style="width:${Math.round((+f.area_score || 0) * 100)}%"></i></span></span>`).join("");
+      const rent = lo === hi ? `<b>${money(lo)}</b> a month (one estimate)` : `<b>${money(lo)} to ${money(hi)}</b> a month`;
+      const n = nameOf(r.zip, r.area_name);
+      return `<div class="zip" data-zip="${esc(r.zip)}" tabindex="0" role="button" aria-label="Show ${esc(areaLabel(r.zip, r.area_name))} on the map">
+        <div class="rank" style="background:${RANK_COLORS[i] || RANK_COLORS[4]}">${esc(r.rank)}</div>
+        <div class="name">${n ? `${esc(n)}<span>${esc(r.zip)}</span>` : `ZIP ${esc(r.zip)}`}</div>
+        <div class="fit"><b>${(+r.similarity).toFixed(2)}</b>similarity</div>
+        <div class="bar" role="img" aria-label="Rent ${money(lo)} to ${money(hi)}, budget ${money(budgetMax)}"><div class="track"></div><div class="range" style="left:${left}%;width:${width}%"></div><div class="budget" style="left:${pct(budgetMax)}%"></div></div>
+        <div class="meta"><span class="rent">${rent}</span>${feats}</div>
+      </div>`;
+    }).join("");
+    const unscored = d.unscored_tags && d.unscored_tags.length ? `<p class="fine">Not used in the ranking: ${esc(nice(d.unscored_tags))}. Only transit, social, quiet and co-living fit are scored.</p>` : "";
+    return `<div class="card"><h3>Your top ${recs.length}, from ${esc(d.candidate_count)} ZIPs in budget</h3>
+      <p class="lede">Python dropped every ZIP whose lower rent estimate is over your budget, then ranked the rest by how closely their scores match your priorities. Click a row to fly to it.</p>
+      ${askList(t.args)}<div class="zips">${rows}</div>
+      <div class="legend"><span><i></i>Rent range (Census to Zillow)</span><span><i class="b"></i>Your budget, ${money(budgetMax)}</span></div>
+      ${unscored}${d.rent_disclaimer ? `<p class="fine">${esc(d.rent_disclaimer)}</p>` : ""}</div>`;
+  }
+  function crowdCard(t) {
+    const d = t.detail || {}, zip = d.zip_code || t.args.zip_code;
+    const sums = d.summary || {};
+    const theme = d.theme || t.args.theme || Object.keys(sums)[0];
+    const s = sums[theme] || { supports: 0, contradicts: 0, mentions: 0 };
+    const total = (s.supports || 0) + (s.contradicts || 0) + (s.mentions || 0);
+    const w = (n) => total ? (n / total) * 100 : 0;
+    const quotes = (d.quotes || []).filter((q) => !theme || q.theme === theme).map((q) => `<li class="${esc(q.stance)}">“${esc(q.evidence)}”<small>${q.stance === "contradicts" ? "Against" : q.stance === "supports" ? "For" : "Mentions"} ${esc((FEATURES[q.theme] || q.theme || "").toLowerCase())}</small></li>`).join("");
+    if (t.status !== "ok" || !total) return `<div class="card"><h3>Reviews for ${esc(areaLabel(zip))}</h3><p class="lede">${esc(t.message || "No reviews in our data talk about this.")}</p></div>`;
+    return `<div class="card"><h3>What reviewers say about ${esc((FEATURES[theme] || theme || "").toLowerCase())} in ${esc(nameOf(zip) || "ZIP " + zip)}</h3>
+      <p class="lede">From ${total} real Google review excerpts about ZIP ${esc(zip)}. Each one is tagged as for, against, or just mentioning the topic.</p>
+      <div class="stance" role="img" aria-label="${s.supports || 0} for, ${s.contradicts || 0} against, ${s.mentions || 0} mention"><div class="s" style="width:${w(s.supports)}%"></div><div class="c" style="width:${w(s.contradicts)}%"></div><div class="m" style="width:${w(s.mentions)}%"></div></div>
+      <div class="stance-key"><span><b>${s.supports || 0}</b> for</span><span><b>${s.contradicts || 0}</b> against</span><span><b>${s.mentions || 0}</b> just mention it</span></div>
+      ${quotes ? `<ul class="quotes">${quotes}</ul>` : ""}</div>`;
+  }
+  function statsCard(t) {
+    const d = t.detail || {};
+    if (d.area_count != null) return `<div class="card"><h3>Census and Zillow stats</h3><p class="lede">Returned stats for ${esc(d.area_count)} ZIP codes.</p></div>`;
+    const cell = (label, v) => `<div><b>${v == null ? "n/a" : esc(v)}</b>${esc(label)}</div>`;
+    return `<div class="card"><h3>${esc(areaLabel(d.zip || t.args.zip_code, d.area_name))}</h3><div class="stats">
+      ${cell("Census median rent", d.median_rent_usd == null ? null : money(d.median_rent_usd))}
+      ${cell("Zillow rent index", d.zillow_rent_index == null ? null : money(d.zillow_rent_index))}
+      ${cell("Population", d.population == null ? null : Number(d.population).toLocaleString("en-US"))}</div></div>`;
+  }
+  function ethicsCard(t, withRecommend) {
+    const rules = (t.detail && t.detail.rules) || [];
+    return `<div class="card fair"><h3>Fair-housing check ran first</h3>
+      <p class="lede">The assistant read our fair-housing rules before answering. It won't filter, rank or steer by protected traits such as family status, race or disability${withRecommend ? ", so it ranked only on your budget and priorities." : "."}</p>
+      ${rules.length ? `<ul>${rules.slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}</div>`;
+  }
+  function receipt(tools, issues) {
+    const steps = tools.length ? tools.map((t, i) => {
+      const st = t.status === "ok" ? "" : ` <span class="st">(${esc(t.status.replace(/_/g, " "))})</span>`;
+      return (i ? `<span class="arrow" aria-hidden="true">→</span>` : "") + `<span class="step ${t.tool === "ethics" ? "ethics" : ""}"><span class="k">${i + 1}</span>${esc(TOOL_NAMES[t.tool] || t.tool)}${st}</span>`;
+    }).join("") : `<span class="step"><span class="k">–</span>No tool needed: the assistant asked for more details</span>`;
+    const verdict = !issues.length ? `<span class="verdict">✓ Every ZIP, rent and number matches the data</span>`
+      : `<span class="verdict bad" title="${esc(issues.join("\n"))}">${issues.length} claim${issues.length > 1 ? "s" : ""} not found in the data</span>`;
+    return `<div class="receipt"><span class="lbl">How this answer was made</span>${steps}${verdict}</div>`;
+  }
+
+  /* ---------- stage states ---------- */
+  function showMapLayout() { stage.className = "stage"; mapcard.style.display = ""; panel.style.display = ""; stage.querySelectorAll(".side").forEach((s) => s.remove()); }
+  function stageWelcome() {
+    showMapLayout();
+    $("receiptSlot").innerHTML = "";
+    panel.innerHTML = `<div class="card hint"><h3>How it works</h3><ol>
+        <li><b>You</b> describe your budget, household and priorities.</li>
+        <li><b>Python</b> drops every ZIP over budget and ranks the rest. Gemini can't change the order.</li>
+        <li><b>Gemini</b> explains the results, and a check confirms every number it says came from the data.</li></ol></div>
+      <div class="card"><h3>The data behind it</h3><div class="stats">
+        <div><b>80</b>Miami-Dade ZIP codes</div><div><b>2020–24</b>Census ACS, pulled live</div>
+        <div><b>Sep 2026</b>Zillow rent index</div><div><b>78</b>real review excerpts</div></div></div>`;
+    lens = "rent";
+    setMap({ title: "Miami-Dade", sub: "80 ZIP codes from public data. Hover any area for its rent and scores, or switch the color lens." });
+  }
+  function stageTurn(out) {
+    showMapLayout();
+    const tools = out.tools || [];
+    const last = (name) => [...tools].reverse().find((t) => t.tool === name);
+    const rec = last("recommend"), crowd = last("crowd_themes"), stats = last("area_stats"), eth = tools.find((t) => t.tool === "ethics");
+    const recs = rec && rec.detail ? rec.detail.recommendations || [] : [];
+    const zips = recs.map((r) => r.zip);
+    const focusZip = !zips.length ? ((crowd && (crowd.detail?.zip_code || crowd.args.zip_code)) || (stats && (stats.detail?.zip || stats.args.zip_code)) || null) : null;
+    let cards = "";
+    if (eth) cards += ethicsCard(eth, zips.length > 0);
+    if (rec) cards += recommendCard(rec);
+    if (crowd) cards += crowdCard(crowd);
+    if (stats && !rec) cards += statsCard(stats);
+    if (!cards) cards = `<div class="card hint"><h3>${tools.length ? "Nothing to map for this one" : "The assistant needs a bit more"}</h3><p class="lede">${tools.length ? "This answer didn't rank any areas. See the conversation for the reply." : "It asked you a question instead of guessing. It never assumes your budget, household or housing preference."}</p></div>`;
+    panel.innerHTML = cards;
+    $("receiptSlot").innerHTML = receipt(tools, out.grounding_issues || []);
+    panel.querySelectorAll(".zip").forEach((row) => {
+      row.addEventListener("click", () => select(row.dataset.zip));
+      row.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(row.dataset.zip); } });
+    });
+    if (zips.length) setMap({ title: "Where you fit", sub: `Numbered in the order Python ranked them. ${rec.detail.candidate_count} of 80 ZIPs fit the ${money(rec.detail.budget_max)} budget; the rest are hatched.`, rankedZips: zips, budgetSet: new Set(rec.detail.in_budget || []), budgetMax: rec.detail.budget_max });
+    else if (focusZip) setMap({ title: nameOf(focusZip) || "ZIP " + focusZip, sub: `ZIP ${focusZip}, the area this answer is about.`, focusZip });
+    else setMap({ title: "Miami-Dade", sub: "This answer didn't point to a specific area." });
+  }
+  function stageCompare(ours, plain) {
+    stage.className = "stage compare"; mapcard.style.display = "none"; panel.style.display = "none"; $("receiptSlot").innerHTML = "";
+    stage.querySelectorAll(".side").forEach((s) => s.remove());
+    const side = (kind, title, tag, body) => { const a = document.createElement("article"); a.className = `side ${kind}`; a.innerHTML = `<header><h3>${title}</h3><span class="tag">${tag}</span></header>${body}`; stage.appendChild(a); };
+    const wait = (t) => `<div class="waiting"><span class="wave"><i></i><i></i><i></i></span>${t}</div>`;
+    const oursBody = !ours ? wait("Ranking ZIPs from the data…") : ours.error ? `<p class="msg err">${esc(ours.error)}</p>` : (() => {
+      const n = (ours.grounding_issues || []).length;
+      const tools = (ours.tools || []).map((t) => TOOL_NAMES[t.tool] || t.tool).join(", then ") || "no tools";
+      return `<div class="score"><b>${n}</b><span>${n ? "claims not found in the data" : "unsupported claims. Every ZIP and rent came from a tool."}</span></div>
+        <p class="fine">Used: ${esc(tools)}.</p><div class="reply">${md(ours.reply)}</div>`;
+    })();
+    const plainBody = !plain ? wait("Asking Gemini with no data…") : plain.error ? `<p class="msg err">${esc(plain.error)}</p>` : (() => {
+      const issues = plain.grounding_issues || [];
+      return `<div class="score"><b>${issues.length}</b><span>${issues.length ? "claims our check can't back with any data" : "unsupported claims flagged"}</span></div>
+        <p class="fine">Same Gemini model, with no data tools and no rules. Flagged text is highlighted.</p>
+        <div class="reply">${flagged(md(plain.reply), issues)}</div>`;
+    })();
+    side("ours", "Our assistant", "Grounded in Census, Zillow and reviews", oursBody);
+    side("plain", "Gemini on its own", "No data, no rules", plainBody);
+  }
+
+  /* ---------- requests ---------- */
+  async function post(path, body) {
+    try {
+      const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const out = await res.json().catch(() => ({ error: "The server sent back something unreadable." }));
+      return res.ok ? out : { error: out.error || "Something went wrong. Try again." };
+    } catch (e) {
+      return { error: "Can't reach the demo server. Check that python demo/server.py is still running." };
+    }
+  }
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true; send.disabled = true;
+    addMsg("user", esc(text).replace(/\n/g, "<br>"));
+    input.value = ""; autosize();
+    const w = thinking(compare ? "Asking both assistants" : "Choosing a tool, ranking in Python, writing the answer");
+    const both = compare;
+    let ours = null, plain = null;
+    if (both) stageCompare(null, null);
+    const plainP = both ? post("/api/plain", { message: text }).then((o) => { plain = o; stageCompare(ours, plain); }) : Promise.resolve();
+    ours = await post("/api/chat", { session, message: text });
+    w.remove();
+    if (ours.error) addMsg("err", esc(ours.error));
+    else {
+      session = ours.session;
+      try { sessionStorage.setItem("flow1a-session", session); } catch (e) {}
+      addMsg("bot", md(ours.reply));
+    }
+    if (both) stageCompare(ours, plain); else if (!ours.error) stageTurn(ours);
+    await plainP;
+    busy = false; send.disabled = false; input.focus();
+  }
+
+  function setCompare(on) { compare = on; toggle.setAttribute("aria-checked", String(on)); }
+  function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 140) + "px"; }
+
+  $("script").innerHTML = SCRIPT.map((s, i) => `<button type="button" class="chip ${s.compare ? "compare" : ""}" data-i="${i}" title="${esc(s.text)}"><span class="n">${i + 1}</span>${esc(s.label)}</button>`).join("");
+  $("script").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".chip"); if (!b || busy) return;
+    const s = SCRIPT[b.dataset.i];
+    setCompare(!!s.compare);
+    b.classList.add("done");
+    ask(s.text);
+  });
+  toggle.addEventListener("click", () => setCompare(!compare));
+  $("form").addEventListener("submit", (ev) => { ev.preventDefault(); ask(input.value); });
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("form").requestSubmit(); } });
+  $("reset").addEventListener("click", () => {
+    session = null; setCompare(false);
+    try { sessionStorage.removeItem("flow1a-session"); } catch (e) {}
+    document.querySelectorAll(".chip.done").forEach((c) => c.classList.remove("done"));
+    emptyState(); stageWelcome(); input.focus();
+  });
+
+  emptyState(); stageWelcome();
+  Promise.all([fetch("/miami_zips.json").then((r) => r.json()), fetch("/api/areas").then((r) => r.json())])
+    .then(([g, a]) => {
+      geo = g; areas = a; buildMap();
+      if (ranked.length || focus) { renderPins(); zoomToZips(ranked.length ? ranked : [focus]); }
+    })
+    .catch(() => { $("mapSub").textContent = "The map couldn't load. Results still appear on the right."; });
+})();
+</script>
+</body>
+</html>

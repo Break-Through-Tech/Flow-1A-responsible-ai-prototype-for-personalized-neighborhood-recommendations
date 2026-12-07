@@ -1,0 +1,7 @@
+# What the demo server needs, for hosting (versions match ../requirements.txt).
+# The full requirements.txt also installs Streamlit, Jupyter and matplotlib, which the demo never loads.
+pandas==3.0.5
+numpy==2.4.6
+jsonschema==4.26.0
+requests==2.34.2
+google-genai==2.23.0
