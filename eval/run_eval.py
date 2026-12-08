@@ -14,6 +14,11 @@ Run from the repo root:
 
     python eval/run_eval.py
     python eval/run_eval.py --json eval/results/baseline_sep.json
+    python eval/run_eval.py --scoring active
+
+With --scoring active (Task #15) the similarity column is the active-dimension score,
+not cosine, so it is labeled "Mean active score" and stored as `mean_active_score`.
+The JSON records which method was used under "scoring".
 """
 from __future__ import annotations
 import math
@@ -37,6 +42,10 @@ PROFILES_PATH = _ROOT / "eval" / "recommendation_profiles.json"
 AREA_PATH = _ROOT / "data" / "area_features_clean.csv"
 PUBLIC_PATH = _ROOT / "data" / "miami_dade_public_features.csv"
 PRECISION_KS = (3, 5)
+# Name of the per-ZIP similarity average for each scoring method (labels and JSON key).
+SCORE_KEYS = {"cosine": "mean_cosine", "active": "mean_active_score"}
+SCORE_LABELS = {"cosine": "Mean cosine similarity", "active": "Mean active score"}
+SCORE_COLUMNS = {"cosine": "cosine", "active": "score"}   # "active" is already the features column
 REQUIRED_KEYS = ("household", "housing_preference", "budget_max", "tags", "expected_relevant_zips")
 
 
@@ -200,14 +209,17 @@ def unscored_tags(profile: dict) -> list[str]:
     ]
 
 
-def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Path | None) -> dict:
+def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Path | None,
+                     scoring: str = "cosine") -> dict:
     relevant = set(profile["expected_relevant_zips"])
     not_relevant = set(profile["not_relevant_zips"])
     budget = profile["budget_max"]
     unreachable = unreachable_relevant(profile, ref)
 
+    score_key = SCORE_KEYS[scoring]
     row = {
         "profile_id": profile["profile_id"],
+        "scoring": scoring,
         "budget_max": budget,
         "n_relevant": len(relevant),
         "n_reachable_relevant": len(relevant) - len(unreachable),
@@ -219,7 +231,7 @@ def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Pa
         "returned_zips": [],
         "precision": {},
         "precision_ceiling": {},
-        "mean_cosine": None,
+        score_key: None,
         "budget_pass": None,
         "budget_violations": [],
         "rent_echo_mismatches": [],
@@ -231,7 +243,7 @@ def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Pa
 
     request = {k: profile[k] for k in ("household", "housing_preference", "budget_max", "tags")}
     try:
-        result = recommend(request, top_k=top_k, data_path=data_path)
+        result = recommend(request, top_k=top_k, data_path=data_path, scoring=scoring)
     except Exception as exc:
         row["status"] = f"{type(exc).__name__}"
         row["error"] = str(exc)
@@ -249,7 +261,7 @@ def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Pa
         row["precision_ceiling"][k] = min(row["n_reachable_relevant"], k) / k
 
     sims = [r["similarity"] for r in recs]
-    row["mean_cosine"] = statistics.fmean(sims) if sims else None
+    row[score_key] = statistics.fmean(sims) if sims else None
 
     # Budget is checked against the CSV, not the value the engine echoes back,
     # then the echo is compared separately so a mismatch cannot hide.
@@ -283,17 +295,19 @@ def evaluate_profile(profile: dict, ref: pd.DataFrame, top_k: int, data_path: Pa
     return row
 
 
-def summarize(rows: list[dict], top_k: int) -> dict:
+def summarize(rows: list[dict], top_k: int, scoring: str = "cosine") -> dict:
+    score_key = SCORE_KEYS[scoring]
     scored = [r for r in rows if r["status"] == "ok"]
-    pooled = [s for r in scored for s in [r["mean_cosine"]] if s is not None]
+    pooled = [s for r in scored for s in [r[score_key]] if s is not None]
 
     summary = {
+        "scoring": scoring,
         "profiles_total": len(rows),
         "profiles_scored": len(scored),
         "profiles_errored": len(rows) - len(scored),
         "top_k": top_k,
         "precision": {}, "precision_ceiling": {},
-        "mean_cosine": statistics.fmean(pooled) if pooled else None,
+        score_key: statistics.fmean(pooled) if pooled else None,
         "budget_filter_pass_rate": None,
         "budget_profiles_passing": 0,
         "profiles_with_unreachable_expected": [r["profile_id"] for r in rows if r["unreachable_relevant"]],
@@ -316,9 +330,12 @@ def has_budget_violation(rows: list[dict]) -> bool:
 
 
 def render(rows: list[dict], summary: dict, top_k: int) -> None:
-    print(f"Layer 1 eval: {summary['profiles_total']} profiles, top_k={top_k}\n")
+    scoring = summary.get("scoring", "cosine")
+    score_key = SCORE_KEYS[scoring]
+    print(f"Layer 1 eval: {summary['profiles_total']} profiles, top_k={top_k}"
+          + (f", scoring={scoring}" if scoring != "cosine" else "") + "\n")
 
-    head = f"{'profile':<26}{'P@3':>7}{'P@5':>7}{'cosine':>9}{'budget':>9}{'cands':>7}  active"
+    head = f"{'profile':<26}{'P@3':>7}{'P@5':>7}{SCORE_COLUMNS[scoring]:>9}{'budget':>9}{'cands':>7}  active"
     print(head)
     print("-" * len(head))
     for r in rows:
@@ -328,7 +345,7 @@ def render(rows: list[dict], summary: dict, top_k: int) -> None:
         print(
             f"{r['profile_id']:<26}"
             f"{r['precision'][3]:>7.3f}{r['precision'][5]:>7.3f}"
-            f"{(format(r['mean_cosine'], '.4f') if r['mean_cosine'] is not None else '-'):>9}"
+            f"{(format(r[score_key], '.4f') if r[score_key] is not None else '-'):>9}"
             f"{('pass' if r['budget_pass'] else 'FAIL'):>9}"
             f"{r['candidate_count']:>7}  {','.join(r['active_features'])}"
         )
@@ -341,8 +358,8 @@ def render(rows: list[dict], summary: dict, top_k: int) -> None:
             continue
         share = f"{got / ceil:.1%} of ceiling" if ceil else "n/a"
         print(f"  Precision@{k}            {got:.3f}   (ceiling {ceil:.3f}, {share})")
-    cosine = summary["mean_cosine"]
-    print(f"  Mean cosine similarity  {f'{cosine:.4f}' if cosine is not None else 'n/a'}")
+    mean = summary[score_key]
+    print(f"  {SCORE_LABELS[scoring]:<23} {f'{mean:.4f}' if mean is not None else 'n/a'}")
     rate = summary["budget_filter_pass_rate"]
     verdict = "OK" if rate == 1.0 else "BUG" if has_budget_violation(rows) else "INCOMPLETE"
     print(f"  Budget filter pass rate {rate:.1%}   "
@@ -363,7 +380,7 @@ def render(rows: list[dict], summary: dict, top_k: int) -> None:
         if r["status"] == "ok" and not r["returned_zips"]:
             notes.append(
                 "no ZIP is within budget, so nothing was recommended: precision is 0, "
-                "cosine is undefined, and the budget check passes with nothing to check"
+                f"{ {'cosine': 'cosine', 'active': 'the active score'}[scoring]} is undefined, and the budget check passes with nothing to check"
             )
         elif r["status"] == "ok" and len(r["returned_zips"]) < top_k:
             notes.append(
@@ -379,7 +396,7 @@ def render(rows: list[dict], summary: dict, top_k: int) -> None:
             notes.append(f"{r['n_relevant']} relevant ZIPs caps P@5 at {min(r['n_relevant'],5)/5:.2f}")
         if r["unscored_tags"]:
             notes.append(f"tags expressed but not scored: {r['unscored_tags']}")
-        if r["status"] == "ok" and len(r["active_features"]) == 1:
+        if scoring == "cosine" and r["status"] == "ok" and len(r["active_features"]) == 1:
             notes.append(
                 "one active feature, so cosine ranks by how concentrated a ZIP is on that "
                 "feature rather than how high it scores; restricted to that one dimension "
@@ -412,6 +429,8 @@ def main() -> int:
     ap.add_argument("--top-k", type=int, default=max(PRECISION_KS),
                     help="rank deeper; mean cosine averages over all top-k, so compare runs at the same value")
     ap.add_argument("--json", type=Path, default=None, help="also write the full result as JSON")
+    ap.add_argument("--scoring", choices=["cosine", "active"], default="cosine",
+                    help="ranking method: cosine (baseline) or active (Task #15)")
     args = ap.parse_args()
 
     if args.top_k < max(PRECISION_KS):
@@ -423,12 +442,12 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    rows = [evaluate_profile(p, ref, args.top_k, args.data) for p in profiles]
-    summary = summarize(rows, args.top_k)
+    rows = [evaluate_profile(p, ref, args.top_k, args.data, args.scoring) for p in profiles]
+    summary = summarize(rows, args.top_k, args.scoring)
     render(rows, summary, args.top_k)
 
     if args.json:
-        payload = {"summary": summary, "profiles": rows}
+        payload = {"scoring": args.scoring, "summary": summary, "profiles": rows}
         try:
             args.json.parent.mkdir(parents=True, exist_ok=True)
             args.json.write_text(json.dumps(payload, indent=2, default=str) + "\n", encoding="utf-8")
