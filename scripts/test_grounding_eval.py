@@ -33,6 +33,9 @@ def _call(tool, **args):
 
 REC = _call("recommend", **REC_ARGS)
 RECS = REC["result"]["recommendations"]
+# A profile whose top 5 still includes a ZIP with no place name (Census code only).
+REC_ZCTA = _call("recommend", budget_max=2000, household="alone", housing_preference="own_apartment",
+                 tags=["quiet"], k=5)
 STATS_33130 = _call("area_stats", zip_code="33130")
 STATS_33149 = _call("area_stats", zip_code="33149")
 REVIEWS = _call("crowd_themes", zip_code="33130", theme="transit")
@@ -116,8 +119,8 @@ def test_real_places_and_sources_are_not_invented():
 
 
 def test_zcta_areas_are_named_by_zip_only():
-    zcta = next(r for r in RECS if r["area_name"].startswith("ZCTA"))
-    assert not _bad(f"ZIP {zcta['zip']} has a reference range of ${zcta['rent_lower_usd']:,}.", [REC])
+    zcta = next(r for r in REC_ZCTA["result"]["recommendations"] if r["area_name"].startswith("ZCTA"))
+    assert not _bad(f"ZIP {zcta['zip']} has a reference range of ${zcta['rent_lower_usd']:,}.", [REC_ZCTA])
 
 
 def test_rounding_percent_and_approximate_values():
@@ -172,8 +175,8 @@ def test_invented_values_zip_and_area_are_caught():
 
 
 def test_naming_a_zcta_area_is_caught():
-    zcta = next(r for r in RECS if r["area_name"].startswith("ZCTA"))
-    bad = _bad(f"Hialeah ({zcta['zip']}) is a good fit.", [REC])
+    zcta = next(r for r in REC_ZCTA["result"]["recommendations"] if r["area_name"].startswith("ZCTA"))
+    bad = _bad(f"Hialeah ({zcta['zip']}) is a good fit.", [REC_ZCTA])
     assert [c["type"] for c in bad] == ["area_name"] and "rule 9" in bad[0]["reason"]
 
 

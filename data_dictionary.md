@@ -41,7 +41,7 @@ Plain-text list of Miami-Dade ZIP codes used to scope the project.
 | Column | Type | Description |
 |--------|------|-------------|
 | zip | string | Miami ZIP code |
-| area_name | string | Neighborhood or ZCTA label |
+| area_name | string | Neighborhood name, Census place name, or ZCTA label. ZIPs that had only a ZCTA label were named from the Census 2020 ZCTA-to-place relationship file by `scripts/add_area_names.py` ("Hialeah", or "Homestead area" when the place covers 20-40% of the ZIP's land). 9 ZIPs with no clear main place keep the ZCTA label, so the agent calls them by ZIP. |
 | rent_band | string | Illustrative rent range bucket |
 | transit | float 0-1 | Transit access proxy |
 | social | float 0-1 | Social activity proxy |
