@@ -48,7 +48,7 @@ It ranks Miami-Dade ZIP codes from a newcomer's budget and lifestyle preferences
 
 - **Built a three-layer grounded system.** A Python recommender ranks ZIPs, an MCP server exposes it as five tools with JSON Schema contracts, and a Gemini agent may only narrate what those tools return.
 - **The agent stayed grounded and safe.** 99.0% of its factual claims (207/209) were traced to a tool result. It refused **100% of prohibited prompts** (29/29), such as demographic steering and tenant scoring, and over-refused **0 of 12** legitimate near-miss prompts.
-- **The agent called the right tool for 100% of requests** (20/20; target ≥ 90%), and the **budget filter never returned an unaffordable ZIP** across all 20 test profiles.
+- **The agent called the right tool for 100% of requests** (20/20; target ≥ 90%), and **the budget filter passed all 20 test profiles**: every returned ZIP had a lower rent estimate at or below the stated budget.
 - **We replaced stale or placeholder data with real data.** We pulled live 2020-2024 Census ACS data for 80 ZIPs, added Zillow rent indices, and collected 78 real Google Maps review excerpts. Census suppression codes (`-666666666`) and top codes are flagged and never shown to users as real values.
 - **We reviewed fairness before shipping.** A fair-housing proxy review, a feature-sensitivity analysis and automated tests confirm that the recommender never uses or infers demographics, and that household type never changes rankings.
 
@@ -170,7 +170,7 @@ The LLM evals (`eval/run_routing_eval.py`, `eval/run_refusal_eval.py`, `eval/run
 
 ### Objective
 
-Moving to Miami is overwhelming. Neighborhoods are hard to compare, listings are scattered, and general-purpose AI chatbots confidently invent rents and neighborhoods. Our goal was a **grounded personalization engine**. It narrows a newcomer's search to 3-5 well-matched ZIP codes, explains why each one fits using real public data, and never invents a fact.
+Moving to Miami is overwhelming. Neighborhoods are hard to compare, listings are scattered, and general-purpose AI chatbots confidently invent rents and neighborhoods. Our goal was a **grounded personalization engine**. It narrows a newcomer's search to 3-5 well-matched ZIP codes, and is designed to explain why each one fits using only tool results built from real public data.
 
 **Primary use case:** *"I'm moving from NYC with a co-leaser. We want our own apartment, not a co-living facility, in Wynwood, Downtown, or Brickell."*
 
@@ -400,7 +400,7 @@ The tuned method looks better on paper. We didn't adopt it, for two reasons. Mos
 
 ### Baseline results (Task #10)
 
-Baseline recommender from Task #6: hard budget filter, then cosine similarity over `transit`, `social` and `quiet` (+ `co_living_friendly` for co-living), scored on all 20 profiles in `eval/recommendation_profiles.json`. Reproduce with `python eval/run_eval.py --json eval/results/baseline_sep.json`. The table shows P1-P5; every profile is in `eval/results/baseline_sep.json`.
+Baseline recommender from Task #6: hard budget filter, then cosine similarity over `transit`, `social` and `quiet` (+ `co_living_friendly` for co-living), scored on all 20 profiles in `eval/recommendation_profiles.json`. To reproduce it, run the eval at the baseline commit and write the output outside the repo, because running from `main` uses the current recommender and would overwrite the committed September file: `git checkout b6a4dfd && python eval/run_eval.py --json /tmp/baseline_sep.json` (then `git switch -` to return). The table shows P1-P5; every profile is in `eval/results/baseline_sep.json`.
 
 | Profile | P@3 | P@5 | Mean cosine | Top 5 returned |
 |---------|-----|-----|-------------|----------------|
@@ -418,7 +418,7 @@ Bold marks an expected relevant ZIP. Some profiles list fewer than 3 relevant ZI
 
 ### What worked
 
-- **Separating ranking from narration.** Because the LLM never ranks or looks anything up itself, hallucination dropped to the edges. 207 of 209 claims were grounded, and every ZIP, rent and ranking was correct. The two misses were the agent labeling raw Census columns, which no tool explained.
+- **Separating ranking from narration.** Because the LLM never ranks or looks anything up itself, hallucination dropped to the edges. 207 of 209 claims were grounded, including every ZIP, rent and ranking. The two misses were the agent labeling raw Census columns, which no tool explained.
 - **Structured tool contracts and explicit ethics routing.** Bad inputs and policy violations became predictable statuses rather than free-text failures. That is why refusals reached 29/29 without over-refusing legitimate requests (0/12).
 - **Measuring from day one.** Fixed eval sets let us see that a "better" scoring method was mostly overfitting to its own labels, and that the September-to-November gain came from data, not tuning.
 - **Treating data quality as a first-class task.** Many of our most consequential findings were data bugs: a suppression code flipping correlation signs, `walkable` secretly copying rent, a top-coded home value compressing every other ZIP. Catching them early kept the engine from learning noise.
