@@ -34,13 +34,13 @@ It ranks Miami-Dade ZIP codes from a newcomer's budget and lifestyle preferences
 
 | Name | GitHub | Contributions |
 |------|--------|---------------|
-| Azizbek Olimov | [@azizbekolimov](https://github.com/azizbekolimov) | Shared dev environment (Task #1), real Google Maps review corpus (Task #13), Gemini agent wiring (Task #19), MCP routing eval (Task #22) |
-| Frank Quintero | [@FrankQuintero](https://github.com/FrankQuintero) | Starter CSV audit (Task #2), co-leaser vs. co-living guardrail (Task #7), recommender tuning (Task #15) |
-| Prisha Agarwal | [@prisha-agarwal](https://github.com/prisha-agarwal) | Census suppression handling (Task #3), MCP server (Task #16), refusal eval and agent prompt fixes (Task #24) |
+| Azizbek Olimov | [@azizbekolimov](https://github.com/azizbekolimov) | Shared dev environment and pinned requirements (Task #1); real Google Maps review corpus with stable snippet IDs and a rebuild script (Task #13); Gemini agent constrained to tool output, with offline tests and verified conversations (Task #19); MCP routing eval, 100% tool selection (Task #22) |
+| Frank Quintero | [@FrankQuintero](https://github.com/FrankQuintero) | Data validation script and starter CSV audit (Task #2); co-leaser vs. co-living guardrail, wired into profile validation with tests (Task #7); tuned recommender (Task #15) |
+| Prisha Agarwal | [@prisha-agarwal](https://github.com/prisha-agarwal) | Census suppression handling and imputation (Task #3); MCP server with all five tools (Task #16); ACS top-code flags in `area_stats` and `recommend`; refusal eval (29/29 prohibited prompts refused) and the agent prompt fix that stopped over-refusals (Task #24); first team table |
 | Ayomide Isinkaye | [@avisink](https://github.com/avisink) | Anchor-ZIP EDA, plus the Census suppression and top-code fixes it surfaced (Task #4); rec-engine eval harness (Task #8); live Census ACS pulls (Task #11); NLP theme extraction, theme coverage and `crowd_themes` wiring (Task #14); active-dimension scoring and ablation (Task #15); edge-case tests (Task #25); end-of-semester scorecard (Task #26); Census area names for 15 unnamed ZIPs; [demo web app](https://github.com/avisink/Flow-1A-responsible-ai-prototype-for-personalized-neighborhood-recommendations/tree/ayo-demo/demo); final README; reviewed 20 teammates' PRs |
-| Shruti Timalsina | [@shrutimalsina](https://github.com/shrutimalsina) | Feature vector schema (Task #5), eval profile set (Task #9), fair-housing proxy review (Task #20), synthetic-listing labels (Task #21), feature sensitivity analysis |
-| Nikesh Paudyal | [@Natroness](https://github.com/Natroness) | Baseline recommender (Task #6), ACS + Zillow rent ranges (Task #12), `ethics` tool (Task #18) |
-| Mourede Otchere | [@Mourede](https://github.com/Mourede) | September baseline scores (Task #10), tool JSON contracts (Task #17), tool grounding evaluation (Task #23) |
+| Shruti Timalsina | [@shrutimalsina](https://github.com/shrutimalsina) | Feature vector schema (Task #5); expanded the eval profiles from 5 to 20, with budgets checked against refreshed rents (Task #9); fair-housing proxy review, fairness tests and feature sensitivity analysis (Task #20); synthetic-listing labels and checks that catch misleading listings (Task #21) |
+| Nikesh Paudyal | [@Natroness](https://github.com/Natroness) | Baseline cosine recommender (Task #6); system architecture diagram; ACS + Zillow rent ranges for the budget filter (Task #12); structured fair-housing `ethics` policy and routing (Task #18); reviewed 9 teammates' PRs |
+| Mourede Otchere | [@Mourede](https://github.com/Mourede) | September baseline scores, re-run on all 20 profiles (Task #10); tool JSON contracts and `tool_error` handling (Task #17); tool grounding eval, with a rubric, a scorer and 17 manually reviewed conversations (Task #23) |
 
 ---
 
