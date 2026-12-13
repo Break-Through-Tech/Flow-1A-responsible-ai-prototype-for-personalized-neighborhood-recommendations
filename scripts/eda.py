@@ -464,7 +464,11 @@ def plot_theme_totals(crowd_text: pd.DataFrame) -> Figure:
             va="center", color=INK_PRIMARY, fontsize=9,
         )
     ax.set_xlabel("Snippet count", color=INK_SECONDARY, fontsize=10)
-    ax.set_title("NLP crowd-text snippets per theme (20 total, 80 ZIPs)", color=INK_PRIMARY, fontsize=12)
+    ax.set_title(
+        f"NLP crowd-text snippets per theme ({len(crowd_text)} total, {crowd_text['zip'].nunique()} ZIPs)",
+        color=INK_PRIMARY,
+        fontsize=12,
+    )
     ax.grid(axis="x", color=GRIDLINE, linewidth=0.6)
     fig.tight_layout()
     return fig

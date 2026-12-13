@@ -68,3 +68,59 @@ By end of October, your team should:
 - [ ] `ethics` returns the fair-use rules
 - [ ] Harmful and data-limit prompts route to `ethics`; prohibited prompts do not route to `recommend`
 - [ ] Agent does **not** invent rents, listings, or neighborhoods when tools are available
+
+---
+
+## Our implementation
+
+This is how the team built the server described above. It used to live in the README.
+
+### Running the MCP server
+
+The tools are plain functions in `scripts/mcp_tools.py`, so you can call and test them without the server or an LLM. `scripts/mcp_server.py` registers them with the `mcp` SDK (v2, `MCPServer`).
+
+From the repo root, with the `.venv` active:
+
+```bash
+python -m scripts.mcp_server          # starts the server over stdio
+python scripts/test_mcp_tools.py      # tool + server checks (also runs under pytest)
+```
+
+You don't normally start the server by hand. An MCP client launches it. To connect a client such as Claude Desktop or the MCP Inspector, point it at the venv's Python:
+
+```json
+{
+  "mcpServers": {
+    "flow1a-neighborhoods": {
+      "command": "/absolute/path/to/repo/.venv/bin/python",
+      "args": ["-m", "scripts.mcp_server"],
+      "cwd": "/absolute/path/to/repo"
+    }
+  }
+}
+```
+
+Every tool returns JSON with a `status` field (`ok`, `invalid_input`, `not_found`, `no_snippets`, or `no_areas_within_budget` from `recommend`). `area_stats` returns Census values that were suppressed or missing as `null` and lists them under `unavailable`. It never returns the median that `clean_data.py` imputed, so the agent can't present that as a real statistic. Top-coded ACS medians (rent `3501` = more than $3,500, home value `2000001` = more than $2,000,000) are kept and explained by `area_stats`; top-coded ACS rent is excluded from recommendation bounds because it is not an exact estimate.
+
+`ethics` returns a versioned, machine-readable policy: stable rule IDs, prohibited actions, permitted alternatives, dataset-specific limitations with documentation references, and routing actions. It prohibits demographic filtering or steering, tenant scoring, and inferred housing preferences. Household and housing preference remain independent explicit inputs. This policy is prototype guidance, not a certification of legal compliance.
+
+### Tool JSON contracts
+
+`scripts/tool_contracts.py` holds a JSON Schema for every tool's input and output. The server publishes them as each tool's `inputSchema` and `outputSchema` and checks every call against them:
+
+```bash
+python scripts/tool_contracts.py          # print every schema
+python scripts/test_tool_contracts.py     # well-formed, malformed, empty and no-match calls
+```
+
+| Case | What the tool returns |
+|------|-----------------------|
+| Arguments break the input schema (missing field, wrong type, unknown tag or theme, bad ZIP, `budget_max <= 0`, `k` outside 1–10) | `{"status": "invalid_input", "error": "...", "errors": [{"field", "message"}]}`, never a free-text SDK error |
+| Arguments are well-formed but unusable (only unscored tags such as `walkable`) | `invalid_input` from the tool itself |
+| Nothing matches | `not_found` (`area_stats`, or `crowd_themes` for a ZIP outside our data), `no_snippets` (`crowd_themes` for one of our ZIPs with no reviews) or `no_areas_within_budget` (`recommend`), with an empty list |
+| The tool's result breaks its output schema | `{"status": "contract_violation", ...}` in place of the result, so the agent never sees unchecked data |
+| The tool itself raises an error | `{"status": "tool_error", "tool", "error"}` instead of an SDK error |
+
+Arguments a tool doesn't declare are dropped by the MCP SDK before the contract sees them, so they are ignored rather than rejected.
+
+Every `recommend` match carries whole-dollar `rent_lower_usd` and `rent_upper_usd` values, the usable ACS/ZORI source values and metadata, `rent_basis`, `budget_position`, and `ranking_reasons` built only from the recommender's own numbers. `within_budget` explains the lower-bound eligibility threshold without calling it an ACS median; `selected_feature` and `unselected_feature` explain similarity. Eligibility is calculated from the unrounded source values before the user-facing amounts are rounded. A disclaimer states that the range is not a guaranteed market bound or an available listing.
